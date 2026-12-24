@@ -1,4 +1,4 @@
- // ===== HUD DOM 컨트롤러 =====
+// ===== HUD DOM 컨트롤러 =====
 const hudDom = {
   attackBar: document.getElementById('attack-bar'),
   bottomHud: document.getElementById('bottom-hud'),
@@ -21,7 +21,11 @@ const HEART_SVG_MARKUP = `
   </svg>
 `;
 
-function updateAttackBarDOM(remaining) {
+function updateAttackBarDOM(remaining, inRound = true) {
+  if (!inRound) {
+    hudDom.attackBar.textContent = '...';
+    return;
+  }
   const count = Math.max(0, Math.floor(remaining));
   hudDom.attackBar.textContent = `${count} attacks remaining.`;
 }
@@ -37,7 +41,6 @@ function updateLivesDOM(lives, prevLives = lives) {
     return;
   }
 
-  // 6개 이상 쌓이면 체력 바 침범을 막기 위해 '하트 ×N'으로 표시
   if (safeLives > 5) {
     wrap.insertAdjacentHTML('beforeend', HEART_SVG_MARKUP);
     if (safeLives > prevLives) wrap.lastElementChild.classList.add('heart-pop');

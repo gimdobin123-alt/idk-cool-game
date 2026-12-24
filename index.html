@@ -282,20 +282,26 @@
         tScaleX = 1.12;
         tScaleY = 0.88;
       } else if (inAir) {
-        // 점프(공중) 포즈
+        // 점프(공중) 포즈: 팔을 아래 바깥쪽으로 45도 벌림
+        const armSpread = Math.PI / 4; // 45도 (약 0.785 rad)
+
         if (isSide) {
-          tLeftArmRot = sideSign * 2.35;
-          tRightArmRot = sideSign * 2.65;
+          // 측면에서는 양옆으로 벌린 모습이 안 보이므로 앞뒤로 45도씩 벌림
+          tLeftArmRot = sideSign * armSpread;
+          tRightArmRot = -sideSign * armSpread;
           tLeftLegRot = -sideSign * 0.25;
           tRightLegRot = sideSign * 0.35;
         } else {
-          tLeftArmRot = 2.65;
-          tRightArmRot = -2.65;
+          tLeftArmRot = armSpread;
+          tRightArmRot = -armSpread;
           tLeftLegRot = 0.1;
           tRightLegRot = -0.1;
           tLeftLegScaleY = 0.94;
           tRightLegScaleY = 0.94;
         }
+        tScaleX = 0.97;
+        tScaleY = 1.04;
+      }
         tScaleX = 0.97;
         tScaleY = 1.04;
       } else if (isMoving) {

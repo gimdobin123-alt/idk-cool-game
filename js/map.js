@@ -7,7 +7,7 @@ const GAME_W = 1280;
 const GAME_H = 720;
 const GRID_SIZE = 7;
 
-const BOARD_CFG = {
+const BOARD_CFG = { 
   centerX: GAME_W * 0.5,
   topY: 110,
   boardH: 408,

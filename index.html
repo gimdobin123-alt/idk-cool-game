@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>7x7 생존 게임 — 맵 · R6 아바타 · 카드 선택 연출</title>
+  <title>7x7 생존 게임 — 맵 · R6 아바타 · 카드 선택 · UI</title>
   <style>
     * {
       box-sizing: border-box;
@@ -41,43 +41,433 @@
     canvas {
       display: block;
     }
+
+    /* ===== 상단 남은 공격 수 바 (원본 디자인 그대로 유지) ===== */
+    #attack-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 22px;
+      background: #000000;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Arial, Helvetica, "Liberation Sans", sans-serif;
+      font-size: 13.5px;
+      font-weight: 400;
+      line-height: 22px;
+      letter-spacing: 0.01em;
+      z-index: 40;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* 조작·테스트 안내 (상단 바 아래로 이동) */
     .hint {
       position: fixed;
-      left: 16px;
-      top: 14px;
-      padding: 6px 12px;
+      left: 14px;
+      top: 30px;
+      padding: 5px 11px;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.36);
-      color: rgba(241, 245, 249, 0.95);
-      font-size: 13px;
+      color: rgba(241, 245, 249, 0.96);
+      font-size: 12px;
       letter-spacing: -0.01em;
       pointer-events: none;
       user-select: none;
       backdrop-filter: blur(4px);
+      z-index: 35;
+    }
+
+    /* ===== 하단 HUD (왼쪽 하트 / 중앙 긴 체력 바 / 오른쪽 예비 공간) ===== */
+    #bottom-hud {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 10px;
+      padding: 0 22px;
+      display: grid;
+      grid-template-columns: 1fr min(560px, 48vw) 1fr;
+      align-items: center;
+      column-gap: 16px;
+      z-index: 35;
+      pointer-events: none;
+      user-select: none;
+      transition: opacity 0.25s ease;
+    }
+    #bottom-hud.hud-dim {
+      opacity: 0.32;
+    }
+
+    /* --- 왼쪽 아래 하트 (남은 목숨 수) --- */
+    #lives-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 38px;
+      justify-self: start;
+    }
+    .heart-icon {
+      width: 38px;
+      height: 35px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.34));
+      transform-origin: center center;
+    }
+    .heart-icon.heart-empty {
+      opacity: 0.42;
+      filter: grayscale(0.85) drop-shadow(0 2px 3px rgba(15, 23, 42, 0.2));
+    }
+    .heart-icon.heart-pop {
+      animation: heart-pop 0.32s cubic-bezier(0.22, 1.45, 0.36, 1);
+    }
+    .heart-icon.heart-danger {
+      animation: heart-pulse 0.95s ease-in-out infinite;
+    }
+    .lives-count-badge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #1e293b;
+      border: 2.5px solid #0f172a;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.32);
+    }
+
+    /* --- 중앙 긴 체력 바 --- */
+    #hp-bar-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      justify-self: center;
+    }
+    .hp-frame {
+      position: relative;
+      width: 100%;
+      height: 30px;
+      background: #1e293b;
+      border: 3px solid #0f172a;
+      border-radius: 15px;
+      overflow: hidden;
+      box-shadow:
+        0 4px 12px rgba(15, 23, 42, 0.32),
+        inset 0 2px 5px rgba(2, 6, 23, 0.58);
+      display: flex;
+      align-items: center;
+    }
+    .hp-frame.hp-shake {
+      animation: hp-shake 0.26s ease-out;
+    }
+    .hp-frame.hp-heal {
+      animation: hp-heal-glow 0.38s ease-out;
+    }
+    #hp-trail {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: rgba(254, 249, 195, 0.88);
+      border-radius: 12px;
+      transition: width 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #hp-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #4ade80 0%, #22c55e 52%, #16a34a 100%);
+      transition: width 0.09s ease-out, filter 0.18s ease;
+    }
+    #hp-fill.hp-mid {
+      background: linear-gradient(180deg, #fde047 0%, #f59e0b 55%, #d97706 100%);
+    }
+    #hp-fill.hp-low {
+      background: linear-gradient(180deg, #f87171 0%, #ef4444 55%, #b91c1c 100%);
+      animation: hp-low-pulse 0.85s ease-in-out infinite;
+    }
+    /* 상단 은은한 유리 광택 */
+    .hp-gloss {
+      position: absolute;
+      top: 2px;
+      left: 8px;
+      right: 8px;
+      height: 36%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.04));
+      pointer-events: none;
+    }
+    /* 25 HP 단위 구분 눈금 */
+    #hp-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .hp-tick {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.36);
+    }
+    /* 왼쪽 HP 라벨 배지 */
+    .hp-tag {
+      position: relative;
+      z-index: 2;
+      margin-left: 11px;
+      font-size: 11.5px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.94);
+      text-shadow:
+        0 1px 0 #0f172a,
+        0 -1px 0 #0f172a,
+        1px 0 0 #0f172a,
+        -1px 0 0 #0f172a;
+    }
+    /* 중앙 수치 */
+    #hp-text {
+      position: absolute;
+      left: 0;
+      right: 0;
+      text-align: center;
+      z-index: 2;
+      font-size: 14.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      letter-spacing: 0.02em;
+      text-shadow:
+        0 1.5px 0 #0f172a,
+        0 -1px 0 #0f172a,
+        1px 0 0 #0f172a,
+        -1px 0 0 #0f172a,
+        0 2px 5px rgba(15, 23, 42, 0.5);
+    }
+
+    @keyframes heart-pop {
+      0% { transform: scale(0.35); opacity: 0.3; }
+      65% { transform: scale(1.22); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes heart-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.13); }
+    }
+    @keyframes hp-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      45% { transform: translateX(5px); }
+      70% { transform: translateX(-3px); }
+      88% { transform: translateX(2px); }
+    }
+    @keyframes hp-heal-glow {
+      0% { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32), 0 0 0 0 rgba(74, 222, 128, 0.8); }
+      50% { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32), 0 0 18px 4px rgba(74, 222, 128, 0.65); }
+      100% { box-shadow: 0 4px 12px rgba(15, 23, 42, 0.32), 0 0 0 0 rgba(74, 222, 128, 0); }
+    }
+    @keyframes hp-low-pulse {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.22); }
+    }
+
+    @media (max-width: 820px) {
+      #bottom-hud {
+        padding: 0 12px;
+        bottom: 8px;
+        grid-template-columns: auto 1fr;
+      }
+      .heart-icon {
+        width: 28px;
+        height: 26px;
+      }
+      .hp-frame {
+        height: 25px;
+      }
+      #hp-text {
+        font-size: 13px;
+      }
     }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 </head>
 <body>
+  <!-- 공통 SVG 하트 그라데이션 정의 -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+    <defs>
+      <linearGradient id="hudHeartGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#ff6b7a" />
+        <stop offset="48%" stop-color="#ef4444" />
+        <stop offset="100%" stop-color="#b91c1c" />
+      </linearGradient>
+    </defs>
+  </svg>
+
   <div id="game-wrap"></div>
-  <div class="hint">이동: WASD / 방향키 · 점프: Space · 테스트 리셋: R</div>
+
+  <!-- 1) 맨 위 남은 공격 수 바 (원본 디자인 그대로) -->
+  <div id="attack-bar">60 attacks remaining.</div>
+
+  <!-- 임시 UI·동작 테스트 안내 -->
+  <div class="hint">이동: WASD/방향키 · 점프: Space · 리셋: R · UI테스트: 1(피해) 2(회복) 3(목숨-) 4(목숨+) 5(공격-) 6(최대HP+)</div>
+
+  <!-- 2) 하단 HUD: 왼쪽 목숨 하트 + 중앙 긴 체력 바 -->
+  <div id="bottom-hud">
+    <div id="lives-wrap" aria-label="남은 목숨"></div>
+
+    <div id="hp-bar-wrap" aria-label="체력 바">
+      <div id="hp-frame" class="hp-frame">
+        <div id="hp-trail"></div>
+        <div id="hp-fill"></div>
+        <div id="hp-ticks"></div>
+        <div class="hp-gloss"></div>
+        <span class="hp-tag">HP</span>
+        <span id="hp-text">100 / 100</span>
+      </div>
+    </div>
+
+    <div></div>
+  </div>
 
   <script>
+    // ===== 0. HUD DOM 컨트롤러 =====
+    const hudDom = {
+      attackBar: document.getElementById('attack-bar'),
+      bottomHud: document.getElementById('bottom-hud'),
+      livesWrap: document.getElementById('lives-wrap'),
+      hpFrame: document.getElementById('hp-frame'),
+      hpTrail: document.getElementById('hp-trail'),
+      hpFill: document.getElementById('hp-fill'),
+      hpTicks: document.getElementById('hp-ticks'),
+      hpText: document.getElementById('hp-text'),
+      lastMaxHp: null,
+      trailTimer: null
+    };
+
+    const HEART_SVG_MARKUP = `
+      <svg class="heart-icon" viewBox="0 0 32 30" xmlns="http://www.w3.org/2000/svg">
+        <path d="M16 26.8C16 26.8 3.2 18.8 3.2 9.9C3.2 5.9 6.3 2.8 10.1 2.8C12.7 2.8 14.9 4.2 16 6.3C17.1 4.2 19.3 2.8 21.9 2.8C25.7 2.8 28.8 5.9 28.8 9.9C28.8 18.8 16 26.8 16 26.8Z"
+              fill="url(#hudHeartGrad)" stroke="#0f172a" stroke-width="2.5" stroke-linejoin="round" />
+        <ellipse cx="10.2" cy="8.4" rx="2.7" ry="1.5" transform="rotate(-28 10.2 8.4)" fill="#ffffff" fill-opacity="0.58" />
+        <circle cx="14.2" cy="11.2" r="0.9" fill="#ffffff" fill-opacity="0.38" />
+      </svg>
+    `;
+
+    function updateAttackBarDOM(remaining) {
+      const count = Math.max(0, Math.floor(remaining));
+      hudDom.attackBar.textContent = `${count} attacks remaining.`;
+    }
+
+    function updateLivesDOM(lives, prevLives = lives) {
+      const safeLives = Math.max(0, Math.floor(lives));
+      const wrap = hudDom.livesWrap;
+      wrap.innerHTML = '';
+
+      if (safeLives === 0) {
+        wrap.insertAdjacentHTML('beforeend', HEART_SVG_MARKUP);
+        wrap.lastElementChild.classList.add('heart-empty');
+        return;
+      }
+
+      // 6개 이상 쌓이면 체력 바 침범을 막기 위해 '하트 ×N'으로 표시
+      if (safeLives > 5) {
+        wrap.insertAdjacentHTML('beforeend', HEART_SVG_MARKUP);
+        if (safeLives > prevLives) wrap.lastElementChild.classList.add('heart-pop');
+        const badge = document.createElement('span');
+        badge.className = 'lives-count-badge';
+        badge.textContent = `×${safeLives}`;
+        wrap.appendChild(badge);
+        return;
+      }
+
+      for (let i = 0; i < safeLives; i++) {
+        wrap.insertAdjacentHTML('beforeend', HEART_SVG_MARKUP);
+        const svg = wrap.lastElementChild;
+        if (safeLives === 1) {
+          svg.classList.add('heart-danger');
+        } else if (safeLives > prevLives && i === safeLives - 1) {
+          svg.classList.add('heart-pop');
+        }
+      }
+    }
+
+    function rebuildHpTicks(maxHp) {
+      if (hudDom.lastMaxHp === maxHp) return;
+      hudDom.lastMaxHp = maxHp;
+      hudDom.hpTicks.innerHTML = '';
+      // 25 HP 간격 눈금 자동 생성 (배리어 쉴드 +25 대응)
+      for (let v = 25; v < maxHp; v += 25) {
+        const tick = document.createElement('span');
+        tick.className = 'hp-tick';
+        tick.style.left = `${(v / maxHp) * 100}%`;
+        hudDom.hpTicks.appendChild(tick);
+      }
+    }
+
+    function updateHpDOM(hp, maxHp, prevHp = hp) {
+      const safeMax = Math.max(1, Math.round(maxHp));
+      const safeHp = Math.max(0, Math.min(safeMax, hp));
+      const pct = (safeHp / safeMax) * 100;
+
+      rebuildHpTicks(safeMax);
+
+      // 색상 구간 전환 (초록 -> 주황 -> 빨강)
+      hudDom.hpFill.classList.remove('hp-mid', 'hp-low');
+      if (pct <= 25) hudDom.hpFill.classList.add('hp-low');
+      else if (pct <= 55) hudDom.hpFill.classList.add('hp-mid');
+
+      hudDom.hpFill.style.width = `${pct}%`;
+      hudDom.hpText.textContent = `${Math.floor(safeHp)} / ${safeMax}`;
+
+      if (hudDom.trailTimer) {
+        clearTimeout(hudDom.trailTimer);
+        hudDom.trailTimer = null;
+      }
+
+      if (safeHp < prevHp) {
+        // 피격 시: 잔상 바는 잠깐 버텼다가 부드럽게 축소 + 흔들림
+        hudDom.hpFrame.classList.remove('hp-shake', 'hp-heal');
+        void hudDom.hpFrame.offsetWidth;
+        hudDom.hpFrame.classList.add('hp-shake');
+
+        hudDom.trailTimer = setTimeout(() => {
+          hudDom.hpTrail.style.width = `${pct}%`;
+        }, 140);
+      } else {
+        // 회복·최대 HP 증가 시 잔상 바도 즉시 맞춤
+        hudDom.hpTrail.style.width = `${pct}%`;
+        if (safeHp > prevHp) {
+          hudDom.hpFrame.classList.remove('hp-shake', 'hp-heal');
+          void hudDom.hpFrame.offsetWidth;
+          hudDom.hpFrame.classList.add('hp-heal');
+        }
+      }
+    }
+
+    function setBottomHudDim(isDim) {
+      hudDom.bottomHud.classList.toggle('hud-dim', Boolean(isDim));
+    }
+
     // ===== 1. 로블록스 R6 표준 비율 상수 (1 stud = 11px) =====
-    // 다리: 1x2x1 / 몸통: 2x2x1 / 팔: 1x2x1 / 머리: ~1.27x1.27x1.27
     const R6_STUD = 11;
     const R6_LIMB_H = R6_STUD * 2;                              // 22px
-    const R6_HIP_Y = -R6_LIMB_H;                                // -22px (발바닥이 y=0)
-    const R6_TORSO_Y = -R6_LIMB_H * 1.5;                        // -33px (범위: -44 ~ -22)
-    const R6_SHOULDER_PIVOT_Y = -R6_LIMB_H * 2 + R6_STUD * 0.5; // -38.5px (originY 0.25 -> -44 ~ -22)
+    const R6_HIP_Y = -R6_LIMB_H;                                // -22px
+    const R6_TORSO_Y = -R6_LIMB_H * 1.5;                        // -33px
+    const R6_SHOULDER_PIVOT_Y = -R6_LIMB_H * 2 + R6_STUD * 0.5; // -38.5px
     const R6_HEAD_SIZE = Math.round(R6_STUD * 1.27);            // 14px
-    const R6_HEAD_Y = -R6_LIMB_H * 2 - R6_HEAD_SIZE * 0.5;      // -51px (몸통 상단 -44에 안착)
+    const R6_HEAD_Y = -R6_LIMB_H * 2 - R6_HEAD_SIZE * 0.5;      // -51px
 
-    // ===== 2. 4방향 스마일 얼굴 (14x14 R6 머리 비율 맞춤) =====
+    // ===== 2. 4방향 스마일 얼굴 =====
     function drawR6Face(faceGfx, dir) {
       faceGfx.clear();
-
-      // 뒷모습은 얼굴 숨김
       if (dir === 'up') return;
 
       faceGfx.fillStyle(0x111827, 1);
@@ -120,7 +510,7 @@
       torsoGfx.strokeRect(-w * 0.5, -h * 0.5, w, h);
     }
 
-    // ===== 3. R6 아바타 생성 (머리·몸통·팔·다리·그림자) =====
+    // ===== 3. R6 아바타 생성 =====
     function createR6Avatar(scene, palette = {}) {
       const colors = {
         head: palette.head ?? 0xfde047,
@@ -276,9 +666,7 @@
         tScaleX = 1.12;
         tScaleY = 0.88;
       } else if (inAir) {
-        // 점프(공중) 포즈: 팔을 아래 바깥쪽으로 45도 벌림
-        const armSpread = Math.PI / 4;
-
+        const armSpread = Math.PI / 4; // 45도 벌림
         if (isSide) {
           tLeftArmRot = sideSign * armSpread;
           tRightArmRot = -sideSign * armSpread;
@@ -567,13 +955,11 @@
       tex.refresh();
     }
 
-    // ===== 6. 중앙 한 칸 뒤 2.5D 원형 시작 버튼 =====
-       function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWidth = 1.6) {
-      const steps = 28; // 곡선 부드러움 (숫자가 클수록 매끄러움)
-
+    // ===== 6. 중앙 한 칸 뒤 빨간색 2.5D 원형 시작 버튼 + 원형 파티클 =====
+    function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWidth = 1.6) {
+      const steps = 28;
       gfx.clear();
 
-      // 1) 원기둥 옆면 채우기: 우측 상단 → 우측 하단 → 아래 반타원 → 좌측 상단
       gfx.fillStyle(fillColor, 1);
       gfx.beginPath();
       gfx.moveTo(rx, -height);
@@ -586,7 +972,6 @@
       gfx.closePath();
       gfx.fillPath();
 
-      // 2) 외곽선: 우측 선 → 아래 반타원 → 좌측 선
       gfx.lineStyle(lineWidth, strokeColor, 1);
       gfx.beginPath();
       gfx.moveTo(rx, -height);
@@ -599,9 +984,7 @@
       gfx.strokePath();
     }
 
-
     function spawnButtonBurst(scene, x, y, floorDepth) {
-      // 1) 바닥에서 퍼지는 원형 충격파 링 2겹
       const outerRing = scene.add.ellipse(x, y, 30, 15, 0xef4444, 0.25);
       outerRing.setStrokeStyle(3.5, 0xfca5a5, 0.95);
       outerRing.setDepth(floorDepth + 1);
@@ -627,7 +1010,6 @@
         onComplete: () => innerRing.destroy()
       });
 
-      // 2) 사방으로 튕겨 퍼지며 사라지는 원형 파티클 14개
       const palette = [0xef4444, 0xf87171, 0xfca5a5, 0xffffff];
       const count = 14;
 
@@ -643,13 +1025,10 @@
         dot.setDepth(150);
         dot.setStrokeStyle(1.2, 0x7f1d1d, color === 0xffffff ? 0.2 : 0.35);
 
-        const targetX = x + Math.cos(angle) * dist;
-        const targetY = y + Math.sin(angle) * dist * 0.55 - lift * 0.35;
-
         scene.tweens.add({
           targets: dot,
-          x: targetX,
-          y: targetY,
+          x: x + Math.cos(angle) * dist,
+          y: y + Math.sin(angle) * dist * 0.55 - lift * 0.35,
           scaleX: 0.1,
           scaleY: 0.1,
           alpha: 0,
@@ -675,21 +1054,17 @@
       const container = scene.add.container(proj.x, proj.y);
       container.setDepth(20 + gy * 10);
 
-      // 바닥 파동 링 (빨간색 계열)
       const pulseRing = scene.add.ellipse(0, 2, baseRx * 2.15, baseRy * 2.15, 0xef4444, 0.22);
       pulseRing.setStrokeStyle(2.5, 0xfca5a5, 0.9);
 
-      // 접지 그림자
       const contactShadow = scene.add.ellipse(0, 3, baseRx * 2.2, baseRy * 2.15, 0x0f172a, 0.28);
 
-      // 다크 슬레이트 받침대
       const baseSide = scene.add.graphics();
       drawEllipseCylinder(baseSide, baseRx, baseRy, baseH, 0x334155, 0x1e293b, 1.8);
       const baseTop = scene.add
         .ellipse(0, -baseH, baseRx * 2, baseRy * 2, 0x475569, 1)
         .setStrokeStyle(1.8, 0x1e293b);
 
-      // 눌리는 빨간색 상단 캡 그룹 (밑면은 항상 baseTop 위에 고정)
       const capGroup = scene.add.container(0, -baseH);
       const capSide = scene.add.graphics();
 
@@ -709,7 +1084,6 @@
       );
       const capFlash = scene.add.ellipse(0, -capLift, capRx * 2, capRy * 2, 0xffffff, 0);
 
-      // 캡 높이만 줄여 받침대 밖으로 뚫고 나오지 않도록 갱신
       const setCapHeight = (h) => {
         const clampedH = Math.max(0.8, h);
         drawEllipseCylinder(capSide, capRx, capRy, clampedH, 0xb91c1c, 0x7f1d1d, 1.6);
@@ -742,14 +1116,13 @@
       };
     }
 
-    // ===== 7. 카드 선택 연출 상수 (탕탕특공대 스타일: 3장 낙하 -> 뒤집기) =====
+    // ===== 7. 카드 선택 연출 상수 =====
     const CARD_W = 252;
     const CARD_H = 364;
     const CARD_R = 20;
     const CARD_GAP = 44;
     const CARD_REST_Y = GAME_H * 0.52;
 
-    // 추후 난이도 / 저주 / 장애물 / 업그레이드 선택에 제목·이미지·설명만 채워 호출 가능
     const EMPTY_CARDS = [
       { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
       { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
@@ -766,21 +1139,18 @@
       container.setAngle(startTilt);
       container.setScale(0.92, 1.08);
 
-      // 착지/뒤집기 시 밖으로 퍼지는 테두리 광원
       const haloGfx = scene.add.graphics();
       haloGfx.lineStyle(5, 0xfef08a, 1);
       haloGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
       haloGfx.setAlpha(0);
 
-      // 대기 상태에서 부드럽게 위아래로 떠다니는 내부 그룹
       const floatGroup = scene.add.container(0, 0);
 
-      // 카드 하단 그림자
       const shadowGfx = scene.add.graphics();
       shadowGfx.fillStyle(0x0f172a, 0.34);
       shadowGfx.fillRoundedRect(-halfW + 4, -halfH + 14, CARD_W, CARD_H, CARD_R);
 
-      // --- 카드 뒷면 ---
+      // 카드 뒷면
       const backGroup = scene.add.container(0, 0);
       const backGfx = scene.add.graphics();
       backGfx.fillStyle(0x1e293b, 1);
@@ -788,13 +1158,11 @@
       backGfx.lineStyle(5, 0x94a3b8, 1);
       backGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
 
-      // 뒷면 내부 장식 프레임 & 다이아몬드 문양 (텍스트 없음)
       backGfx.fillStyle(0x273549, 1);
       backGfx.fillRoundedRect(-halfW + 14, -halfH + 14, CARD_W - 28, CARD_H - 28, 13);
       backGfx.lineStyle(2, 0x64748b, 0.7);
       backGfx.strokeRoundedRect(-halfW + 14, -halfH + 14, CARD_W - 28, CARD_H - 28, 13);
 
-      // 대각선 패턴
       backGfx.lineStyle(1.5, 0x3b82f6, 0.16);
       for (let offset = -120; offset <= 120; offset += 28) {
         backGfx.beginPath();
@@ -803,7 +1171,6 @@
         backGfx.strokePath();
       }
 
-      // 중앙 다이아몬드 엠블럼
       backGfx.fillStyle(0x334155, 1);
       backGfx.lineStyle(2.5, 0xfbbf24, 0.85);
       backGfx.beginPath();
@@ -826,40 +1193,34 @@
 
       backGroup.add(backGfx);
 
-      // --- 카드 앞면 (제목 / 이미지 / 설명 3개 빈 슬롯) ---
+      // 카드 앞면 (제목 / 이미지 / 설명 3개 빈 슬롯)
       const frontGroup = scene.add.container(0, 0);
       frontGroup.setVisible(false);
 
       const frontGfx = scene.add.graphics();
-      // 카드 바탕
       frontGfx.fillStyle(0xf8fafc, 1);
       frontGfx.fillRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
       frontGfx.lineStyle(5, accent, 1);
       frontGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
 
-      // 안쪽 얇은 강조 선
       frontGfx.lineStyle(1.5, 0xffffff, 0.9);
       frontGfx.strokeRoundedRect(-halfW + 7, -halfH + 7, CARD_W - 14, CARD_H - 14, 15);
 
-      // 1) 제목 슬롯 영역 (상단)
       frontGfx.fillStyle(0xeef2f7, 1);
       frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
       frontGfx.fillRoundedRect(-106, -158, 212, 46, 11);
       frontGfx.strokeRoundedRect(-106, -158, 212, 46, 11);
 
-      // 2) 카드 이미지 슬롯 영역 (중앙)
       frontGfx.fillStyle(0xe2e8f0, 0.92);
       frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
       frontGfx.fillRoundedRect(-106, -98, 212, 154, 14);
       frontGfx.strokeRoundedRect(-106, -98, 212, 154, 14);
 
-      // 3) 설명 슬롯 영역 (하단)
       frontGfx.fillStyle(0xf1f5f9, 1);
       frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
       frontGfx.fillRoundedRect(-106, 70, 212, 88, 12);
       frontGfx.strokeRoundedRect(-106, 70, 212, 88, 12);
 
-      // 빈 텍스트/이미지 오브젝트 (추후 내용만 채워 넣도록 비워둠)
       const titleText = scene.add
         .text(0, -135, data.title || '', {
           fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
@@ -889,7 +1250,6 @@
         })
         .setOrigin(0.5);
 
-      // 호버 시 테두리 강조 링
       const hoverRing = scene.add.graphics();
       hoverRing.lineStyle(4, 0xfbbf24, 1);
       hoverRing.strokeRoundedRect(-halfW - 3, -halfH - 3, CARD_W + 6, CARD_H + 6, CARD_R + 3);
@@ -897,13 +1257,11 @@
 
       frontGroup.add([frontGfx, titleText, imageSlot, descText, hoverRing]);
 
-      // 뒤집기·선택 순간의 흰색 반짝임 플래시
       const flashGfx = scene.add.graphics();
       flashGfx.fillStyle(0xffffff, 1);
       flashGfx.fillRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
       flashGfx.setAlpha(0);
 
-      // 정확한 클릭/호버 판정용 투명 히트존
       const hitZone = scene.add
         .rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0)
         .setInteractive({ useHandCursor: true });
@@ -981,7 +1339,7 @@
       return card;
     }
 
-    // ===== 8. Phaser 메인 씬 (맵 + 아바타 + 시작 버튼 + 카드 선택 모션) =====
+    // ===== 8. Phaser 메인 씬 =====
     class MainScene extends Phaser.Scene {
       constructor() {
         super('MainScene');
@@ -991,7 +1349,6 @@
         buildArenaTexture(this, 'arenaMap');
         this.add.image(GAME_W * 0.5, GAME_H * 0.5, 'arenaMap').setDepth(0);
 
-        // 중앙(3.5, 3.5)에서 한 칸 뒤(3.5, 2.5) 시작 버튼 생성
         this.startBtn = createStartButton(this, 3.5, 2.5);
 
         this.player = {
@@ -1006,6 +1363,9 @@
           margin: 0.28,
           avatarScale: 1.28
         };
+
+        // 스탠다드 기준 HUD 초기 상태 (기본 1목숨 + 부활 1회 = 하트 2개)
+        this.initHudState();
 
         this.playerLocked = false;
         this.cardOverlay = null;
@@ -1024,7 +1384,13 @@
           S: Phaser.Input.Keyboard.KeyCodes.S,
           D: Phaser.Input.Keyboard.KeyCodes.D,
           SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
-          R: Phaser.Input.Keyboard.KeyCodes.R
+          R: Phaser.Input.Keyboard.KeyCodes.R,
+          ONE: Phaser.Input.Keyboard.KeyCodes.ONE,
+          TWO: Phaser.Input.Keyboard.KeyCodes.TWO,
+          THREE: Phaser.Input.Keyboard.KeyCodes.THREE,
+          FOUR: Phaser.Input.Keyboard.KeyCodes.FOUR,
+          FIVE: Phaser.Input.Keyboard.KeyCodes.FIVE,
+          SIX: Phaser.Input.Keyboard.KeyCodes.SIX
         });
 
         this.input.keyboard.addCapture([
@@ -1034,6 +1400,39 @@
           Phaser.Input.Keyboard.KeyCodes.LEFT,
           Phaser.Input.Keyboard.KeyCodes.RIGHT
         ]);
+      }
+
+      // ----- HUD 상태 제어 메서드 (추후 틱 루프·피격 로직에서 그대로 호출) -----
+      initHudState() {
+        this.hud = {
+          attacksRemaining: 60,
+          maxAttacks: 60,
+          revives: 1,       // 스탠다드 기본 부활 1회
+          hp: 100,
+          maxHp: 100
+        };
+        updateAttackBarDOM(this.hud.attacksRemaining);
+        updateLivesDOM(1 + this.hud.revives);
+        updateHpDOM(this.hud.hp, this.hud.maxHp, this.hud.hp);
+        setBottomHudDim(false);
+      }
+
+      setAttacksUI(remaining) {
+        this.hud.attacksRemaining = Math.max(0, remaining);
+        updateAttackBarDOM(this.hud.attacksRemaining);
+      }
+
+      setRevivesUI(revives) {
+        const prevLives = 1 + this.hud.revives;
+        this.hud.revives = Math.max(-1, revives); // -1이면 목숨 0개(게임 오버 표시)
+        updateLivesDOM(1 + this.hud.revives, prevLives);
+      }
+
+      setHpUI(nextHp, nextMaxHp = this.hud.maxHp) {
+        const prevHp = this.hud.hp;
+        this.hud.maxHp = Math.max(25, nextMaxHp);
+        this.hud.hp = Phaser.Math.Clamp(nextHp, 0, this.hud.maxHp);
+        updateHpDOM(this.hud.hp, this.hud.maxHp, prevHp);
       }
 
       scheduleCardTimer(delayMs, callback) {
@@ -1057,7 +1456,6 @@
         btn.pressing = true;
         this.playerLocked = true;
 
-        // 0) 바닥 파동 링 즉시 정리
         this.tweens.killTweensOf(btn.pulseRing);
         this.tweens.add({
           targets: btn.pulseRing,
@@ -1066,7 +1464,6 @@
           ease: 'Quad.easeOut'
         });
 
-        // 1) 빨간 캡 옆면 높이만 11 -> 1.5로 압축 (레이어 겹침 해결)
         this.tweens.add({
           targets: btn.pressState,
           h: 1.5,
@@ -1085,7 +1482,6 @@
           ease: 'Quad.easeOut'
         });
 
-        // 2) 눌린 순간 원형 충격파 + 원형 파티클이 터지면서 버튼 사라짐
         this.scheduleCardTimer(95, () => {
           spawnButtonBurst(this, btn.x, btn.y - btn.baseH, btn.container.depth);
           this.tweens.add({
@@ -1101,27 +1497,25 @@
           });
         });
 
-        // 3) 파티클이 퍼지는 타이밍에 카드 선택 시작
         this.scheduleCardTimer(230, () => {
           this.openCardSelect(EMPTY_CARDS);
         });
       }
-
 
       openCardSelect(cards = EMPTY_CARDS, onSelect = null) {
         this.destroyCardOverlay();
         this.cardSelectActive = true;
         this.cardSelectReady = false;
         this.playerLocked = true;
+        setBottomHudDim(true);
 
         const overlay = this.add.container(0, 0).setDepth(1000);
         this.cardOverlay = overlay;
 
-        // 배경 어둡게 페이드인
         const backdrop = this.add
           .rectangle(GAME_W * 0.5, GAME_H * 0.5, GAME_W, GAME_H, 0x0f172a, 1)
           .setAlpha(0)
-          .setInteractive(); // 뒤쪽 클릭 차단
+          .setInteractive();
         overlay.add(backdrop);
 
         this.tweens.add({
@@ -1146,7 +1540,6 @@
 
         this.cardItems = cardItems;
 
-        // 카드 3장 낙하 -> 착지 바운드 -> 뒤집기 시퀀스
         const dropStagger = 110;
         const flipBaseDelay = 700;
         const flipStagger = 140;
@@ -1154,7 +1547,6 @@
         cardItems.forEach((card, i) => {
           const dropDelay = 60 + i * dropStagger;
 
-          // A) 하늘에서 빠르게 낙하
           this.tweens.add({
             targets: card.container,
             y: card.targetY + 20,
@@ -1162,7 +1554,6 @@
             delay: dropDelay,
             ease: 'Cubic.easeIn',
             onComplete: () => {
-              // 착지 시 광원 링 확산
               card.haloGfx.setScale(1).setAlpha(0.55);
               this.tweens.add({
                 targets: card.haloGfx,
@@ -1173,7 +1564,6 @@
                 ease: 'Quad.easeOut'
               });
 
-              // B) 착지 찌그러짐 후 튕겨 오르기
               this.tweens.add({
                 targets: card.container,
                 scaleX: 1.07,
@@ -1195,7 +1585,6 @@
             }
           });
 
-          // C) 카드 뒤집기 (뒷면 -> 앞면)
           const flipDelay = flipBaseDelay + i * flipStagger;
           this.scheduleCardTimer(flipDelay, () => {
             if (!this.cardSelectActive) return;
@@ -1208,7 +1597,6 @@
               duration: 135,
               ease: 'Cubic.easeIn',
               onComplete: () => {
-                // 정면 전환 순간
                 card.backGroup.setVisible(false);
                 card.frontGroup.setVisible(true);
                 card.flashGfx.setAlpha(0.82);
@@ -1325,9 +1713,9 @@
         this.cardItems = [];
         this.cardSelectActive = false;
         this.cardSelectReady = false;
+        setBottomHudDim(false);
       }
 
-      // 테스트용 R키 리셋: 카드 닫고 플레이어·시작 버튼 복구
       resetStartButtonForTest() {
         this.destroyCardOverlay();
         this.tweens.killTweensOf(this.startBtn.container);
@@ -1347,6 +1735,7 @@
         this.player.vz = 0;
         this.player.dir = 'down';
         this.playerLocked = false;
+        this.initHudState();
         this.syncAvatarTransform();
       }
 
@@ -1368,20 +1757,37 @@
         const dt = Math.min(0.05, Math.max(0.001, delta / 1000));
         const p = this.player;
 
-        // R키로 버튼·카드 모션 반복 테스트
         if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
           this.resetStartButtonForTest();
           return;
         }
 
-        // 시작 버튼 외곽 파동 펄스
+        // 임시 HUD 상태 테스트 키 (실제 전투 로직 연결 시 제거)
+        if (Phaser.Input.Keyboard.JustDown(this.keys.ONE)) {
+          this.setHpUI(this.hud.hp - 30);
+        }
+        if (Phaser.Input.Keyboard.JustDown(this.keys.TWO)) {
+          this.setHpUI(this.hud.hp + 25);
+        }
+        if (Phaser.Input.Keyboard.JustDown(this.keys.THREE)) {
+          this.setRevivesUI(this.hud.revives - 1);
+        }
+        if (Phaser.Input.Keyboard.JustDown(this.keys.FOUR)) {
+          this.setRevivesUI(this.hud.revives + 1);
+        }
+        if (Phaser.Input.Keyboard.JustDown(this.keys.FIVE)) {
+          this.setAttacksUI(this.hud.attacksRemaining - 1);
+        }
+        if (Phaser.Input.Keyboard.JustDown(this.keys.SIX)) {
+          this.setHpUI(this.hud.hp + 25, this.hud.maxHp + 25);
+        }
+
         if (this.startBtn && this.startBtn.active) {
           const wave = (Math.sin(time * 0.005) + 1) * 0.5;
           this.startBtn.pulseRing.setScale(0.95 + wave * 0.24);
           this.startBtn.pulseRing.setAlpha(0.14 + (1 - wave) * 0.34);
         }
 
-        // 카드 뒤집기 완료 후 은은한 상하 부유 애니메이션
         if (this.cardSelectReady) {
           this.cardItems.forEach((card) => {
             if (!card.hovered) {
@@ -1421,7 +1827,6 @@
           }
         }
 
-        // 공중에서 버튼이 눌리더라도 자연스럽게 바닥까지 착지
         if (p.wz > 0 || p.vz > 0) {
           p.vz -= p.gravity * dt;
           p.wz += p.vz * dt;
@@ -1431,7 +1836,6 @@
           }
         }
 
-        // 지면에서 시작 버튼을 밟으면 눌림 -> 사라짐 -> 카드 선택 발동
         if (this.startBtn && this.startBtn.active && p.wz <= 10) {
           const dist = Math.hypot(p.gx - this.startBtn.gx, p.gy - this.startBtn.gy);
           if (dist <= this.startBtn.triggerRadius) {

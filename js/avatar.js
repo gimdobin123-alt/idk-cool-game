@@ -209,6 +209,8 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   let tRightArmY = R6_SHOULDER_PIVOT_Y;
   let tLeftLegY = R6_HIP_Y;
   let tRightLegY = R6_HIP_Y;
+  let tLeftArmScaleY = 1;
+  let tRightArmScaleY = 1;
   let tLeftLegScaleY = 1;
   let tRightLegScaleY = 1;
 
@@ -271,19 +273,31 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tHeadY = R6_HEAD_Y + c2 * 0.6;
       tHeadRot = -fwd * 0.05;
     } else {
-      // 앞·뒤 달리기: 심플 클래식 R6 (찌그러짐·몸통 흔들기·깜빡임 없음)
-      avatar.walkPhase += safeDt * 13.0;
+      // 앞·뒤 달리기: 어깨 상단은 몸통 윗선(-44px)에 고정, 손끝만 교차 스윙
+      avatar.walkPhase += safeDt * 12.5;
       const s = Math.sin(avatar.walkPhase);
+      const lBack = (1 + s) * 0.5; // 왼다리가 들릴 때 1
+      const rBack = (1 - s) * 0.5; // 오른다리가 들릴 때 1
+      const armTopOffset = R6_LIMB_H * 0.25; // 5.5px
 
-      tLeftLegY = R6_HIP_Y - Math.max(0, s) * 4.2;
-      tRightLegY = R6_HIP_Y - Math.max(0, -s) * 4.2;
+      tLeftLegY = R6_HIP_Y - Math.max(0, s) * 3.8;
+      tRightLegY = R6_HIP_Y - Math.max(0, -s) * 3.8;
 
-      // 팔은 다리 반대 박자로 위아래 스윙 (내려갈 땐 어깨 붙어 있게 1.2px만 이동)
-      tLeftArmY = R6_SHOULDER_PIVOT_Y + (s > 0 ? s * 1.2 : s * 2.6);
-      tRightArmY = R6_SHOULDER_PIVOT_Y + (s < 0 ? -s * 1.2 : -s * 2.6);
+      // 반대쪽 팔과 짝지어 뒤로 빠지는 손끝만 12% 축소 (어깨 으쓱거림 제거)
+      tLeftArmScaleY = 1 - rBack * 0.12;
+      tRightArmScaleY = 1 - lBack * 0.12;
 
-      tBobY = -Math.abs(s) * 1.8;
-      tHeadY = R6_HEAD_Y - Math.abs(s) * 0.4;
+      // 몸통에 붙지 않게 약 1.7°~4.6°의 미세한 바깥 각도만 부여
+      tLeftArmRot = 0.03 + rBack * 0.05;
+      tRightArmRot = -(0.03 + lBack * 0.05);
+
+      // scaleY·미세 회전으로 올라오는 만큼 내려서 어깨 윗선을 몸통과 나란히 유지
+      tLeftArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tLeftArmScaleY) + rBack * 0.35;
+      tRightArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tRightArmScaleY) + lBack * 0.35;
+
+      // 머리·몸통·어깨를 한 덩어리로 바운스
+      tBobY = -Math.abs(s) * 1.6;
+      tHeadY = R6_HEAD_Y;
     }
   } else {
     // 대기 상태: 잔잔한 숨쉬기
@@ -306,6 +320,8 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   leftLeg.y = lerpNum(leftLeg.y, tLeftLegY, limbSmooth);
   rightLeg.y = lerpNum(rightLeg.y, tRightLegY, limbSmooth);
 
+  leftArm.scaleY = lerpNum(leftArm.scaleY, tLeftArmScaleY, limbSmooth);
+  rightArm.scaleY = lerpNum(rightArm.scaleY, tRightArmScaleY, limbSmooth);
   leftLeg.scaleY = lerpNum(leftLeg.scaleY, tLeftLegScaleY, limbSmooth);
   rightLeg.scaleY = lerpNum(rightLeg.scaleY, tRightLegScaleY, limbSmooth);
 

@@ -34,6 +34,7 @@ class MainScene extends Phaser.Scene {
 
     ObstacleManager.clearAll();
     ObstacleManager.enable('crater', true);
+    ObstacleManager.enable('laser', true);
 
     this.initHudState();
 
@@ -62,7 +63,8 @@ class MainScene extends Phaser.Scene {
       FIVE: Phaser.Input.Keyboard.KeyCodes.FIVE,
       SIX: Phaser.Input.Keyboard.KeyCodes.SIX,
       SEVEN: Phaser.Input.Keyboard.KeyCodes.SEVEN,
-      EIGHT: Phaser.Input.Keyboard.KeyCodes.EIGHT
+      EIGHT: Phaser.Input.Keyboard.KeyCodes.EIGHT,
+      NINE: Phaser.Input.Keyboard.KeyCodes.NINE
     });
 
     this.input.keyboard.addCapture([
@@ -527,6 +529,9 @@ class MainScene extends Phaser.Scene {
     if (Phaser.Input.Keyboard.JustDown(this.keys.EIGHT)) {
       if (this.inRound) this.endRound(true);
       else this.startRound(60);
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.NINE)) {
+      ObstacleManager.spawn(this, 'laser', { gx: p.gx, gy: p.gy });
     }
 
     // 피격 무적 시간 점멸

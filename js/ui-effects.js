@@ -6,7 +6,7 @@ function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWi
   gfx.fillStyle(fillColor, 1);
   gfx.beginPath();
   gfx.moveTo(rx, -height);
-  gfx.lineTo(rx, 0);
+  gfx.lineTo(rx, 0); 
   for (let i = 1; i <= steps; i++) {
     const a = (Math.PI * i) / steps;
     gfx.lineTo(Math.cos(a) * rx, Math.sin(a) * ry);

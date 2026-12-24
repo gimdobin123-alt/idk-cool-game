@@ -427,10 +427,7 @@
             }
 
             // 폭발 직후 카메라 미세 흔들림 (딱 1번)
-            if (!this._shook) {
-              this._shook = true;
-              sc.cameras.main.shake(95, 0.0032);
-            }
+
 
             if (bTime >= Math.max(snapD + shrinkD, CRATER_CFG.boxBurstDuration)) {
               this.done = true;

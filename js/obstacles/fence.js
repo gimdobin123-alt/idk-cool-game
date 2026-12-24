@@ -160,42 +160,26 @@
       }
       if (ctx.tick % FENCE_CFG.tickInterval !== 0) return;
 
-      const p = ctx.player || scene.player;
-      const baseTx = Phaser.Math.Clamp(Math.floor(p ? p.gx : GRID_SIZE * 0.5), 0, GRID_SIZE - 1);
-      const baseTy = Phaser.Math.Clamp(Math.floor(p ? p.gy : GRID_SIZE * 0.5), 0, GRID_SIZE - 1);
-
-      let targetTx = baseTx;
-      let targetTy = baseTy;
-
-      // 현재 칸에 이미 울타리가 있으면 인접한 빈 칸 중 하나에 생성
-      if (findFenceAt(baseTx, baseTy)) {
-        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-        for (let i = dirs.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = dirs[i];
-          dirs[i] = dirs[j];
-          dirs[j] = tmp;
-        }
-        let found = false;
-        for (let i = 0; i < dirs.length; i++) {
-          const nx = baseTx + dirs[i][0];
-          const ny = baseTy + dirs[i][1];
-          if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE && !findFenceAt(nx, ny)) {
-            targetTx = nx;
-            targetTy = ny;
-            found = true;
-            break;
+      // 현재 울타리가 없는 빈 타일만 모아서 1칸 랜덤 선택
+      const emptyTiles = [];
+      for (let tx = 0; tx < GRID_SIZE; tx++) {
+        for (let ty = 0; ty < GRID_SIZE; ty++) {
+          if (!findFenceAt(tx, ty)) {
+            emptyTiles.push({ tx, ty });
           }
         }
-        if (!found) return;
       }
+      if (emptyTiles.length === 0) return;
+
+      const picked = emptyTiles[Math.floor(Math.random() * emptyTiles.length)];
 
       window.ObstacleManager.spawn(scene, 'fence', {
-        gx: targetTx + 0.5,
-        gy: targetTy + 0.5,
+        gx: picked.tx + 0.5,
+        gy: picked.ty + 0.5,
         replaceSameTile: false
       });
     },
+
 
     create(scene, options = {}) {
       const rawGx = typeof options.gx === 'number' ? options.gx : scene.player.gx;

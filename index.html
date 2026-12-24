@@ -568,27 +568,37 @@
     }
 
     // ===== 6. 중앙 한 칸 뒤 2.5D 원형 시작 버튼 =====
-    function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWidth = 1.6) {
+       function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWidth = 1.6) {
+      const steps = 28; // 곡선 부드러움 (숫자가 클수록 매끄러움)
+
       gfx.clear();
+
+      // 1) 원기둥 옆면 채우기: 우측 상단 → 우측 하단 → 아래 반타원 → 좌측 상단
       gfx.fillStyle(fillColor, 1);
       gfx.beginPath();
-      gfx.ellipse(0, 0, rx, ry, 0, 0, Math.PI, false); // 아래쪽 호
+      gfx.moveTo(rx, -height);
+      gfx.lineTo(rx, 0);
+      for (let i = 1; i <= steps; i++) {
+        const a = (Math.PI * i) / steps;
+        gfx.lineTo(Math.cos(a) * rx, Math.sin(a) * ry);
+      }
       gfx.lineTo(-rx, -height);
-      gfx.lineTo(rx, -height);
       gfx.closePath();
       gfx.fillPath();
 
+      // 2) 외곽선: 우측 선 → 아래 반타원 → 좌측 선
       gfx.lineStyle(lineWidth, strokeColor, 1);
       gfx.beginPath();
-      gfx.ellipse(0, 0, rx, ry, 0, 0, Math.PI, false);
-      gfx.strokePath();
-      gfx.beginPath();
-      gfx.moveTo(-rx, 0);
+      gfx.moveTo(rx, -height);
+      gfx.lineTo(rx, 0);
+      for (let i = 1; i <= steps; i++) {
+        const a = (Math.PI * i) / steps;
+        gfx.lineTo(Math.cos(a) * rx, Math.sin(a) * ry);
+      }
       gfx.lineTo(-rx, -height);
-      gfx.moveTo(rx, 0);
-      gfx.lineTo(rx, -height);
       gfx.strokePath();
     }
+
 
     function createStartButton(scene, gx, gy) {
       const proj = gridToScreen(gx, gy);

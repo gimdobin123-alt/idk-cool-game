@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>7x7 생존 게임 — 맵 · R6 아바타 · 카드 선택 · UI</title>
+  <title>7x7 생존 게임 — 맵 · R6 아바타 · 카드 선택 · 분화</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 </head>
 <body>
-  <!-- 공통 SVG 하트 그라데이션 정의 -->
   <svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
     <defs>
       <linearGradient id="hudHeartGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -21,13 +20,13 @@
 
   <div id="game-wrap"></div>
 
-  <!-- 1) 맨 위 남은 공격 수 바 (원본 디자인 그대로) -->
-  <div id="attack-bar">60 attacks remaining.</div>
+  <!-- 1) 맨 위 남은 공격 수 바 (라운드 밖에서는 '...') -->
+  <div id="attack-bar">...</div>
 
-  <!-- 임시 UI·동작 테스트 안내 -->
-  <div class="hint">이동: WASD/방향키 · 점프: Space · 리셋: R · UI테스트: 1(피해) 2(회복) 3(목숨-) 4(목숨+) 5(공격-) 6(최대HP+)</div>
+  <!-- 임시 UI·장애물 테스트 안내 -->
+  <div class="hint">이동: WASD/방향키 · 점프: Space · 리셋: R · 1~6: HUD · 7: 현재 칸 분화 · 8: 라운드 토글</div>
 
-  <!-- 2) 하단 HUD: 왼쪽 목숨 하트 + 중앙 긴 체력 바 -->
+  <!-- 2) 하단 HUD -->
   <div id="bottom-hud">
     <div id="lives-wrap" aria-label="남은 목숨"></div>
 
@@ -50,8 +49,9 @@
   <script src="js/map.js"></script>
   <script src="js/avatar.js"></script>
   <script src="js/ui-effects.js"></script>
+  <script src="js/obstacles/obstacle-manager.js"></script>
+  <script src="js/obstacles/crater.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
- 

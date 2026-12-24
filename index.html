@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7x7 생존 게임 — 맵 &amp; R6 아바타</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #585b60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #game-wrap {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      display: block;
+    }
+    .hint {
+      position: fixed;
+      left: 16px;
+      top: 14px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.36);
+      color: rgba(241, 245, 249, 0.9);
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      pointer-events: none;
+      user-select: none;
+      backdrop-filter: blur(4px);
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+</head>
+<body>
+  <div id="game-wrap"></div>
+  <div class="hint">이동: WASD / 방향키 · 점프: Space</div>
+
+  <script>
+    // ===== 1. 코드로 그리는 4방향 스마일 얼굴 (smile.png 대체) =====
+    function drawR6Face(faceGfx, dir) {
+      faceGfx.clear();
+
+      // 뒷모습은 얼굴 숨김
+      if (dir === 'up') return;
+
+      faceGfx.fillStyle(0x111827, 1);
+      faceGfx.lineStyle(1.8, 0x111827, 1);
+
+      if (dir === 'down') {
+        // 정면: 두 눈 + 입
+        faceGfx.fillRoundedRect(-5, -4.5, 2.6, 4.2, 1.2);
+        faceGfx.fillRoundedRect(2.4, -4.5, 2.6, 4.2, 1.2);
+        faceGfx.beginPath();
+        faceGfx.arc(0, 0.2, 4.8, Math.PI * 0.16, Math.PI * 0.84, false);
+        faceGfx.strokePath();
+        return;
+      }
+
+      if (dir === 'right') {
+        // 우측면: 원근감을 위해 오른쪽 눈을 살짝 좁게
+        faceGfx.fillRoundedRect(0.6, -4.5, 2.4, 4.2, 1.1);
+        faceGfx.fillRoundedRect(5.8, -4.5, 2.0, 4.2, 1.0);
+        faceGfx.beginPath();
+        faceGfx.arc(4.0, 0.2, 3.6, Math.PI * 0.14, Math.PI * 0.78, false);
+        faceGfx.strokePath();
+        return;
+      }
+
+      // 좌측면 ('left')
+      faceGfx.fillRoundedRect(-7.8, -4.5, 2.0, 4.2, 1.0);
+      faceGfx.fillRoundedRect(-3.0, -4.5, 2.4, 4.2, 1.1);
+      faceGfx.beginPath();
+      faceGfx.arc(-4.0, 0.2, 3.6, Math.PI * 0.22, Math.PI * 0.86, false);
+      faceGfx.strokePath();
+    }
+
+    // ===== 2. R6 아바타 생성 (머리·몸통·팔·다리·그림자) =====
+    const R6_HIP_Y = -13;
+    const R6_SHOULDER_Y = -34;
+
+    function createR6Avatar(scene, palette = {}) {
+      const colors = {
+        head: palette.head ?? 0xfde047,      // 노란 머리
+        torso: palette.torso ?? 0x3b82f6,    // 파란 몸통
+        leftArm: palette.leftArm ?? 0xfde047,
+        rightArm: palette.rightArm ?? 0xfde047,
+        leftLeg: palette.leftLeg ?? 0x22c55e, // 초록 다리
+        rightLeg: palette.rightLeg ?? 0x22c55e,
+        outline: palette.outline ?? 0x1e293b
+      };
+
+      const container = scene.add.container(0, 0);
+
+      // 바닥 그림자 (점프 시 크기가 줄어드는 기준)
+      const shadow = scene.add.ellipse(0, 0, 28, 12, 0x0f172a, 0.36);
+
+      // body: 점프 높이(-wz) 전용 / rig: 걷기 흔들림·착지 찌그러짐 전용
+      const body = scene.add.container(0, 0);
+      const rig = scene.add.container(0, 0);
+
+      const leftLeg = scene.add
+        .rectangle(-5.5, R6_HIP_Y, 9.5, 14, colors.leftLeg)
+        .setOrigin(0.5, 0)
+        .setStrokeStyle(2, colors.outline);
+      const rightLeg = scene.add
+        .rectangle(5.5, R6_HIP_Y, 9.5, 14, colors.rightLeg)
+        .setOrigin(0.5, 0)
+        .setStrokeStyle(2, colors.outline);
+
+      const torso = scene.add
+        .rectangle(0, -24, 22, 22, colors.torso)
+        .setOrigin(0.5, 0.5)
+        .setStrokeStyle(2, colors.outline);
+
+      const leftArm = scene.add
+        .rectangle(-15.5, R6_SHOULDER_Y, 9, 20, colors.leftArm)
+        .setOrigin(0.5, 0)
+        .setStrokeStyle(2, colors.outline);
+      const rightArm = scene.add
+        .rectangle(15.5, R6_SHOULDER_Y, 9, 20, colors.rightArm)
+        .setOrigin(0.5, 0)
+        .setStrokeStyle(2, colors.outline);
+
+      // 둥근 사각 머리 + 얼굴 그래픽
+      const headGroup = scene.add.container(0, -45);
+      const headGfx = scene.add.graphics();
+      headGfx.fillStyle(colors.head, 1);
+      headGfx.fillRoundedRect(-10, -9, 20, 18, 5);
+      headGfx.fillStyle(0xffffff, 0.28);
+      headGfx.fillRoundedRect(-7, -7, 14, 3.5, 2);
+      headGfx.lineStyle(2, colors.outline, 1);
+      headGfx.strokeRoundedRect(-10, -9, 20, 18, 5);
+
+      const faceGfx = scene.add.graphics();
+      drawR6Face(faceGfx, 'down');
+      headGroup.add([headGfx, faceGfx]);
+
+      rig.add([leftLeg, rightLeg, torso, leftArm, rightArm, headGroup]);
+      body.add(rig);
+      container.add([shadow, body]);
+
+      return {
+        container,
+        shadow,
+        body,
+        rig,
+        torso,
+        leftArm,
+        rightArm,
+        leftLeg,
+        rightLeg,
+        headGroup,
+        faceGfx,
+        lastDir: 'down',
+        walkPhase: 0,
+        wasInAir: false,
+        landSquash: 0
+      };
+    }
+
+    // ===== 3. 4방향 정렬 + 이동·점프 애니메이션 =====
+    function applyR6Facing(avatar, dir) {
+      const { rig, torso, leftArm, rightArm, leftLeg, rightLeg, headGroup, faceGfx } = avatar;
+
+      drawR6Face(faceGfx, dir);
+
+      if (dir === 'right' || dir === 'left') {
+        torso.setScale(0.62, 1);
+        leftArm.x = 0;
+        rightArm.x = 0;
+        leftLeg.x = 0;
+        rightLeg.x = 0;
+
+        // 진행 방향 기준 뒤쪽 팔다리 → 몸통 → 앞쪽 팔다리 → 머리 순으로 배치
+        const order = dir === 'right'
+          ? [leftArm, leftLeg, torso, rightLeg, rightArm, headGroup]
+          : [rightArm, rightLeg, torso, leftLeg, leftArm, headGroup];
+        order.forEach((part) => rig.bringToTop(part));
+        return;
+      }
+
+      torso.setScale(1, 1);
+      leftArm.x = -15.5;
+      rightArm.x = 15.5;
+      leftLeg.x = -5.5;
+      rightLeg.x = 5.5;
+
+      [leftLeg, rightLeg, torso, leftArm, rightArm, headGroup].forEach((part) => rig.bringToTop(part));
+    }
+
+    function lerpNum(a, b, k) {
+      return a + (b - a) * k;
+    }
+
+    function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt = 0.016) {
+      if (!avatar || !avatar.rig) return;
+
+      const facing = (dir === 'up' || dir === 'down' || dir === 'left' || dir === 'right')
+        ? dir
+        : 'down';
+      const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
+      const smooth = 1 - Math.exp(-18 * safeDt);
+
+      // 방향이 바뀐 프레임에만 얼굴·레이어 순서 갱신
+      if (avatar.lastDir !== facing) {
+        avatar.lastDir = facing;
+        applyR6Facing(avatar, facing);
+      }
+
+      const inAir = wz > 1.5;
+      const isSide = facing === 'left' || facing === 'right';
+      const sideSign = facing === 'right' ? -1 : 1;
+
+      // 착지 탄성 트리거
+      if (avatar.wasInAir && !inAir) {
+        avatar.landSquash = 1;
+      }
+      avatar.wasInAir = inAir;
+      if (avatar.landSquash > 0) {
+        avatar.landSquash = Math.max(0, avatar.landSquash - safeDt * 6.5);
+      }
+
+      let tLeftArmRot = 0;
+      let tRightArmRot = 0;
+      let tLeftLegRot = 0;
+      let tRightLegRot = 0;
+      let tLeftArmY = R6_SHOULDER_Y;
+      let tRightArmY = R6_SHOULDER_Y;
+      let tLeftLegY = R6_HIP_Y;
+      let tRightLegY = R6_HIP_Y;
+      let tLeftLegScaleY = 1;
+      let tRightLegScaleY = 1;
+      let tBobY = 0;
+      let tScaleX = 1;
+      let tScaleY = 1;
+
+      if (inAir && isSlamming) {
+        // 엉덩이 찍기(하강) 호환 포즈
+        tLeftArmRot = isSide ? sideSign * 2.5 : 2.8;
+        tRightArmRot = isSide ? sideSign * 2.5 : -2.8;
+        tScaleX = 1.12;
+        tScaleY = 0.88;
+      } else if (inAir) {
+        // 점프(공중) 포즈
+        if (isSide) {
+          tLeftArmRot = sideSign * 2.35;
+          tRightArmRot = sideSign * 2.65;
+          tLeftLegRot = -sideSign * 0.25;
+          tRightLegRot = sideSign * 0.35;
+        } else {
+          tLeftArmRot = 2.65;
+          tRightArmRot = -2.65;
+          tLeftLegRot = 0.12;
+          tRightLegRot = -0.12;
+          tLeftLegScaleY = 0.92;
+          tRightLegScaleY = 0.92;
+        }
+        tScaleX = 0.96;
+        tScaleY = 1.05;
+      } else if (isMoving) {
+        // 걷기 애니메이션
+        avatar.walkPhase += safeDt * 12;
+        const s = Math.sin(avatar.walkPhase);
+
+        if (isSide) {
+          const swing = 0.65 * s;
+          tLeftLegRot = swing;
+          tRightLegRot = -swing;
+          tLeftArmRot = -swing * 0.9;
+          tRightArmRot = swing * 0.9;
+          tBobY = -Math.abs(s) * 2.5;
+        } else {
+          tLeftLegY = R6_HIP_Y - Math.max(0, s) * 3.0;
+          tRightLegY = R6_HIP_Y - Math.max(0, -s) * 3.0;
+          tLeftLegScaleY = 1 - Math.max(0, s) * 0.14;
+          tRightLegScaleY = 1 - Math.max(0, -s) * 0.14;
+          tLeftArmY = R6_SHOULDER_Y + s * 1.6;
+          tRightArmY = R6_SHOULDER_Y - s * 1.6;
+          tLeftArmRot = 0.08 + s * 0.06;
+          tRightArmRot = -0.08 + s * 0.06;
+          tBobY = -Math.abs(s) * 2.0;
+        }
+      } else {
+        // 정지 호흡 애니메이션
+        const breath = Math.sin(time * 0.004);
+        tBobY = breath * 0.8;
+        tLeftArmRot = isSide ? 0 : 0.03 * breath;
+        tRightArmRot = isSide ? 0 : -0.03 * breath;
+      }
+
+      // 착지 찌그러짐 반영
+      if (avatar.landSquash > 0) {
+        tScaleX += avatar.landSquash * 0.12;
+        tScaleY -= avatar.landSquash * 0.12;
+      }
+
+      avatar.leftArm.rotation = lerpNum(avatar.leftArm.rotation, tLeftArmRot, smooth);
+      avatar.rightArm.rotation = lerpNum(avatar.rightArm.rotation, tRightArmRot, smooth);
+      avatar.leftLeg.rotation = lerpNum(avatar.leftLeg.rotation, tLeftLegRot, smooth);
+      avatar.rightLeg.rotation = lerpNum(avatar.rightLeg.rotation, tRightLegRot, smooth);
+
+      avatar.leftArm.y = lerpNum(avatar.leftArm.y, tLeftArmY, smooth);
+      avatar.rightArm.y = lerpNum(avatar.rightArm.y, tRightArmY, smooth);
+      avatar.leftLeg.y = lerpNum(avatar.leftLeg.y, tLeftLegY, smooth);
+      avatar.rightLeg.y = lerpNum(avatar.rightLeg.y, tRightLegY, smooth);
+
+      avatar.leftLeg.scaleY = lerpNum(avatar.leftLeg.scaleY, tLeftLegScaleY, smooth);
+      avatar.rightLeg.scaleY = lerpNum(avatar.rightLeg.scaleY, tRightLegScaleY, smooth);
+
+      avatar.rig.y = lerpNum(avatar.rig.y, tBobY, smooth);
+      avatar.rig.scaleX = lerpNum(avatar.rig.scaleX, tScaleX, smooth);
+      avatar.rig.scaleY = lerpNum(avatar.rig.scaleY, tScaleY, smooth);
+
+      avatar.headGroup.y = -45 + (isMoving && !inAir ? -Math.abs(Math.sin(avatar.walkPhase)) * 0.8 : 0);
+    }
+
+    // ===== 4. 7x7 하이앵글 2.5D 맵 설정 & 투시 좌표 변환 =====
+    const GAME_W = 1280;
+    const GAME_H = 720;
+    const GRID_SIZE = 7;
+
+    const BOARD_CFG = {
+      centerX: GAME_W * 0.5,
+      topY: 128,      // 뒷줄(row 0) Y 좌표
+      boardH: 365,    // 보드 상판 세로 투영 높이
+      botW: 700,      // 앞줄(row 7) 전체 폭
+      sTop: 0.70,     // 뒷줄 폭 비율 (1점 투시 원근)
+      sBot: 1.0,
+      wallH: 250      // 전면 줄무늬 블록 높이 (화면 하단까지 두껍게 연장)
+    };
+
+    // 논리 타일 좌표 (gx, gy: 0 ~ 7) -> 화면 좌표 및 깊이 스케일
+    function gridToScreen(gx, gy) {
+      const u = gx / GRID_SIZE;
+      const v = gy / GRID_SIZE;
+      // 1/z 선형 보간으로 뒷줄이 자연스럽게 좁고 얇아지도록 계산
+      const invScale = lerpNum(1 / BOARD_CFG.sTop, 1 / BOARD_CFG.sBot, v);
+      const scale = 1 / invScale;
+      const p = (scale - BOARD_CFG.sTop) / (BOARD_CFG.sBot - BOARD_CFG.sTop);
+      return {
+        x: BOARD_CFG.centerX + (u - 0.5) * BOARD_CFG.botW * scale,
+        y: BOARD_CFG.topY + p * BOARD_CFG.boardH,
+        scale
+      };
+    }
+
+    function traceQuad(ctx, p0, p1, p2, p3) {
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.lineTo(p3.x, p3.y);
+      ctx.closePath();
+    }
+
+    function drawInsetTile(ctx, col, row, pad, fillStyle, strokeStyle = null, lineWidth = 1) {
+      const p0 = gridToScreen(col + pad, row + pad);
+      const p1 = gridToScreen(col + 1 - pad, row + pad);
+      const p2 = gridToScreen(col + 1 - pad, row + 1 - pad);
+      const p3 = gridToScreen(col + pad, row + 1 - pad);
+      traceQuad(ctx, p0, p1, p2, p3);
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+      if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+      }
+      return { p0, p1, p2, p3 };
+    }
+
+    // 첨부 사진 스타일의 7x7 베벨 체커보드 슬랩 + 줄무늬 전면 벽면 텍스처 생성
+    function buildArenaTexture(scene, key) {
+      if (scene.textures.exists(key)) {
+        scene.textures.remove(key);
+      }
+      const tex = scene.textures.createCanvas(key, GAME_W, GAME_H);
+      const ctx = tex.getContext();
+
+      // 1) 부드러운 회색 스튜디오 수평선 그라데이션 배경
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, GAME_H);
+      bgGrad.addColorStop(0.0, '#8d9096');
+      bgGrad.addColorStop(0.18, '#c6c9cd');
+      bgGrad.addColorStop(0.30, '#d6d8db');
+      bgGrad.addColorStop(0.56, '#8b8e93');
+      bgGrad.addColorStop(0.82, '#5f6267');
+      bgGrad.addColorStop(1.0, '#505358');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+      // 상단 중앙의 은은한 안개빛 광원
+      const halo = ctx.createRadialGradient(GAME_W * 0.5, 200, 40, GAME_W * 0.5, 230, 620);
+      halo.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+      halo.addColorStop(0.6, 'rgba(235, 238, 244, 0.08)');
+      halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(0, 0, GAME_W, GAME_H);
+
+      // 2) 슬랩 뒤쪽 미세 그림자(공간 분리감)
+      const backL = gridToScreen(0, 0);
+      const backR = gridToScreen(GRID_SIZE, 0);
+      const frontL = gridToScreen(0, GRID_SIZE);
+      const frontR = gridToScreen(GRID_SIZE, GRID_SIZE);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(30, 38, 52, 0.28)';
+      ctx.shadowBlur = 32;
+      ctx.shadowOffsetY = 8;
+      ctx.beginPath();
+      ctx.moveTo(backL.x, backL.y);
+      ctx.lineTo(backR.x, backR.y);
+      ctx.lineTo(frontR.x, frontR.y);
+      ctx.lineTo(frontR.x, frontR.y + BOARD_CFG.wallH);
+      ctx.lineTo(frontL.x, frontL.y + BOARD_CFG.wallH);
+      ctx.lineTo(frontL.x, frontL.y);
+      ctx.closePath();
+      ctx.fillStyle = '#6a768a';
+      ctx.fill();
+      ctx.restore();
+
+      // 3) 전면 세로 줄무늬 벽면 (앞줄 타일 색상과 정확히 일치)
+      for (let col = 0; col < GRID_SIZE; col++) {
+        const p0 = gridToScreen(col, GRID_SIZE);
+        const p1 = gridToScreen(col + 1, GRID_SIZE);
+        const p2 = { x: p1.x, y: p1.y + BOARD_CFG.wallH };
+        const p3 = { x: p0.x, y: p0.y + BOARD_CFG.wallH };
+
+        const isDark = (col + (GRID_SIZE - 1)) % 2 === 0;
+        const wallGrad = ctx.createLinearGradient(0, p0.y, 0, p3.y);
+        if (isDark) {
+          wallGrad.addColorStop(0.0, '#707d92');
+          wallGrad.addColorStop(0.55, '#647084');
+          wallGrad.addColorStop(1.0, '#556072');
+        } else {
+          wallGrad.addColorStop(0.0, '#a3aebf');
+          wallGrad.addColorStop(0.55, '#95a0b2');
+          wallGrad.addColorStop(1.0, '#7f8b9d');
+        }
+
+        traceQuad(ctx, p0, p1, p2, p3);
+        ctx.fillStyle = wallGrad;
+        ctx.fill();
+
+        // 줄무늬 사이 얇은 세로 이음새
+        if (col > 0) {
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.strokeStyle = 'rgba(56, 66, 82, 0.34)';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+
+      // 4) 7x7 상판 베벨 체커보드 타일
+      for (let row = 0; row < GRID_SIZE; row++) {
+        for (let col = 0; col < GRID_SIZE; col++) {
+          const isDark = (col + row) % 2 === 0;
+
+          // 바깥쪽 밝은 테두리(베벨 프레임)
+          const outerColor = isDark ? '#8c98ad' : '#aeb8c8';
+          const outerSeam = isDark ? 'rgba(68, 79, 98, 0.42)' : 'rgba(92, 104, 124, 0.38)';
+          drawInsetTile(ctx, col, row, 0, outerColor, outerSeam, 1.15);
+
+          // 중간 오목 홈(리세스 그루브)
+          const grooveColor = isDark ? '#6f7b91' : '#8a95a8';
+          const groove = drawInsetTile(ctx, col, row, 0.125, grooveColor);
+
+          // 안쪽 사각 면(중앙 매트 패널)
+          const innerColor = isDark ? '#7f8ca2' : '#9faabc';
+          drawInsetTile(ctx, col, row, 0.175, innerColor);
+
+          // 홈 하단·우측 미세 반사광으로 입체감 강조
+          ctx.beginPath();
+          ctx.moveTo(groove.p3.x, groove.p3.y);
+          ctx.lineTo(groove.p2.x, groove.p2.y);
+          ctx.lineTo(groove.p1.x, groove.p1.y);
+          ctx.strokeStyle = isDark ? 'rgba(226, 232, 240, 0.15)' : 'rgba(255, 255, 255, 0.25)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      // 5) 뒷줄로 갈수록 자연스럽게 스며드는 대기 원근 광택
+      traceQuad(ctx, backL, backR, frontR, frontL);
+      const haze = ctx.createLinearGradient(0, backL.y, 0, frontL.y);
+      haze.addColorStop(0.0, 'rgba(226, 232, 240, 0.16)');
+      haze.addColorStop(0.55, 'rgba(226, 232, 240, 0.04)');
+      haze.addColorStop(1.0, 'rgba(226, 232, 240, 0.0)');
+      ctx.fillStyle = haze;
+      ctx.fill();
+
+      // 상판 외곽선 & 전면 모서리 90도 하이라이트
+      ctx.beginPath();
+      ctx.moveTo(frontL.x, frontL.y);
+      ctx.lineTo(backL.x, backL.y);
+      ctx.lineTo(backR.x, backR.y);
+      ctx.lineTo(frontR.x, frontR.y);
+      ctx.strokeStyle = 'rgba(235, 240, 247, 0.35)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(frontL.x, frontL.y);
+      ctx.lineTo(frontR.x, frontR.y);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.30)';
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      tex.refresh();
+    }
+
+    // ===== 5. Phaser 메인 씬 (맵 + 아바타 + 이동/점프) =====
+    class MainScene extends Phaser.Scene {
+      constructor() {
+        super('MainScene');
+      }
+
+      create() {
+        // 정적 맵 텍스처 1회 생성 후 배치
+        buildArenaTexture(this, 'arenaMap');
+        this.add.image(GAME_W * 0.5, GAME_H * 0.5, 'arenaMap').setDepth(0);
+
+        // 플레이어 논리 상태 (7x7 중앙 타일 = 3.5, 3.5)
+        this.player = {
+          gx: 3.5,
+          gy: 3.5,
+          wz: 0,
+          vz: 0,
+          dir: 'down',
+          moveSpeed: 2.8,   // 초당 타일 이동 수
+          jumpVel: 360,     // 점프 초기 속도
+          gravity: 1050,    // 중력
+          margin: 0.28,     // 슬랩 가장자리 안쪽 여백
+          avatarScale: 1.05
+        };
+
+        // 사용자 제공 R6 아바타 생성
+        this.avatar = createR6Avatar(this);
+        this.syncAvatarTransform();
+
+        // 키보드 입력 등록 (방향키 + WASD + Space)
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.keys = this.input.keyboard.addKeys({
+          W: Phaser.Input.Keyboard.KeyCodes.W,
+          A: Phaser.Input.Keyboard.KeyCodes.A,
+          S: Phaser.Input.Keyboard.KeyCodes.S,
+          D: Phaser.Input.Keyboard.KeyCodes.D,
+          SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE
+        });
+
+        this.input.keyboard.addCapture([
+          Phaser.Input.Keyboard.KeyCodes.SPACE,
+          Phaser.Input.Keyboard.KeyCodes.UP,
+          Phaser.Input.Keyboard.KeyCodes.DOWN,
+          Phaser.Input.Keyboard.KeyCodes.LEFT,
+          Phaser.Input.Keyboard.KeyCodes.RIGHT
+        ]);
+      }
+
+      syncAvatarTransform() {
+        const p = this.player;
+        const proj = gridToScreen(p.gx, p.gy);
+
+        this.avatar.container.setPosition(proj.x, proj.y);
+        this.avatar.container.setScale(proj.scale * p.avatarScale);
+        this.avatar.container.setDepth(100 + p.gy * 10);
+
+        // 점프 시 본체만 위로 올리고, 바닥 그림자는 크기를 줄여 원근 유지
+        this.avatar.body.y = -p.wz;
+        const shadowRatio = Math.max(0.45, 1 - p.wz / 130);
+        this.avatar.shadow.setScale(shadowRatio);
+        this.avatar.shadow.setAlpha(0.36 * shadowRatio);
+      }
+
+      update(time, delta) {
+        const dt = Math.min(0.05, Math.max(0.001, delta / 1000));
+        const p = this.player;
+
+        const left = this.cursors.left.isDown || this.keys.A.isDown;
+        const right = this.cursors.right.isDown || this.keys.D.isDown;
+        const up = this.cursors.up.isDown || this.keys.W.isDown;
+        const down = this.cursors.down.isDown || this.keys.S.isDown;
+
+        let vx = (right ? 1 : 0) - (left ? 1 : 0);
+        let vy = (down ? 1 : 0) - (up ? 1 : 0);
+        const isMoving = vx !== 0 || vy !== 0;
+
+        if (isMoving) {
+          // 대각선 이동 속도 보정
+          const len = Math.hypot(vx, vy);
+          vx /= len;
+          vy /= len;
+
+          p.gx = Phaser.Math.Clamp(p.gx + vx * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
+          p.gy = Phaser.Math.Clamp(p.gy + vy * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
+
+          // 4방향 얼굴 정렬 (대각선 시 측면 우선)
+          if (vx < 0) p.dir = 'left';
+          else if (vx > 0) p.dir = 'right';
+          else if (vy < 0) p.dir = 'up';
+          else if (vy > 0) p.dir = 'down';
+        }
+
+        // 점프 시작 & 수직 물리
+        if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE) && p.wz === 0) {
+          p.vz = p.jumpVel;
+        }
+        if (p.wz > 0 || p.vz > 0) {
+          p.vz -= p.gravity * dt;
+          p.wz += p.vz * dt;
+          if (p.wz <= 0) {
+            p.wz = 0;
+            p.vz = 0;
+          }
+        }
+
+        this.syncAvatarTransform();
+        animateR6(this.avatar, p.dir, isMoving, p.wz, false, time, dt);
+      }
+    }
+
+    new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: 'game-wrap',
+      width: GAME_W,
+      height: GAME_H,
+      backgroundColor: '#585b60',
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+      },
+      scene: [MainScene]
+    });
+  </script>
+</body>
+</html>

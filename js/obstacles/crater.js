@@ -3,7 +3,7 @@
 (function () {
   const CRATER_CFG = {
     tickInterval: 2,          // 0.5초 × 2 = 1.0초마다 1개 생성
-    prepDuration: 1.35,       // 준비 단계 (투명 기둥 축소 + 네온 주황→노랑)
+    prepDuration: 1,       // 준비 단계 (투명 기둥 축소 + 네온 주황→노랑)
     snapDuration: 0.09,       // 투명도 50% → 0%(불투명) & 타일 전체 크기로 급팽창
     shrinkDuration: 0.55,     // 폭발 지속 시간 동안 기둥 축소
     boxBurstDuration: 0.42,   // 터질 때 박스가 커지며 투명해지는 시간

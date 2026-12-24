@@ -95,12 +95,11 @@
     gfx.clear();
     const centerScale = gridToScreen(cx, cy).scale;
 
-    // 1) 박스 테두리 (흰색 코어 라인 제거, 네온 주황→노랑만 유지)
+    // 1) 박스 테두리 (바깥 네온 번짐 완전 제거)
     if (state.boxAlpha > 0.005) {
       const outerHalf = 0.485 * state.boxScale;
       const thick = 0.098 * state.boxThickScale * state.boxScale;
       const innerHalf = Math.max(0.04, outerHalf - thick);
-      const midHalf = (outerHalf + innerHalf) * 0.5;
 
       const o0 = gridToScreen(cx - outerHalf, cy - outerHalf);
       const o1 = gridToScreen(cx + outerHalf, cy - outerHalf);
@@ -112,22 +111,7 @@
       const i2 = gridToScreen(cx + innerHalf, cy + innerHalf);
       const i3 = gridToScreen(cx - innerHalf, cy + innerHalf);
 
-      const midPts = [
-        gridToScreen(cx - midHalf, cy - midHalf),
-        gridToScreen(cx + midHalf, cy - midHalf),
-        gridToScreen(cx + midHalf, cy + midHalf),
-        gridToScreen(cx - midHalf, cy + midHalf)
-      ];
-
-      traceScreenPoly(gfx, midPts);
-      gfx.lineStyle(22 * centerScale * state.boxThickScale, state.glowColor, state.boxAlpha * 0.22);
-      gfx.strokePath();
-
-      traceScreenPoly(gfx, midPts);
-      gfx.lineStyle(12 * centerScale * state.boxThickScale, state.glowColor, state.boxAlpha * 0.36);
-      gfx.strokePath();
-
-      gfx.fillStyle(state.coreColor, state.boxAlpha * 0.94);
+      gfx.fillStyle(state.coreColor, state.boxAlpha * 0.96);
       traceScreenPoly(gfx, [o0, o1, i1, i0]);
       gfx.fillPath();
       traceScreenPoly(gfx, [o1, o2, i2, i1]);
@@ -136,9 +120,13 @@
       gfx.fillPath();
       traceScreenPoly(gfx, [o3, o0, i0, i3]);
       gfx.fillPath();
+
+      traceScreenPoly(gfx, [o0, o1, o2, o3]);
+      gfx.lineStyle(1.5 * centerScale, state.glowColor, state.boxAlpha * 0.52);
+      gfx.strokePath();
     }
 
-    // 2) 중앙 X 표시 (흰색 외곽선/연노랑 혼합 제거)
+    // 2) 중앙 X 표시 (바깥 네온 번짐 완전 제거)
     if (state.xAlpha > 0.005) {
       const len = 0.265 * state.xScale;
       const t = 0.068 * state.xScale;
@@ -153,18 +141,15 @@
       const screenPts = localPlus.map(([lx, ly]) => projectTilePt(cx, cy, lx, ly, angle));
 
       traceScreenPoly(gfx, screenPts);
-      gfx.lineStyle(14 * centerScale, state.glowColor, state.xAlpha * 0.22);
-      gfx.strokePath();
-
-      traceScreenPoly(gfx, screenPts);
-      gfx.lineStyle(6 * centerScale, state.glowColor, state.xAlpha * 0.42);
-      gfx.strokePath();
-
-      traceScreenPoly(gfx, screenPts);
-      gfx.fillStyle(state.coreColor, state.xAlpha * 0.96);
+      gfx.fillStyle(state.coreColor, state.xAlpha * 0.98);
       gfx.fillPath();
+
+      traceScreenPoly(gfx, screenPts);
+      gfx.lineStyle(1.3 * centerScale, state.glowColor, state.xAlpha * 0.55);
+      gfx.strokePath();
     }
   }
+
 
 
   // ===== 3D 타일 X-Z 기둥 =====

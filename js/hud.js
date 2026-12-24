@@ -27,8 +27,9 @@ function updateAttackBarDOM(remaining, inRound = true) {
     return;
   }
   const count = Math.max(0, Math.floor(remaining));
-  hudDom.attackBar.textContent = `${count} attacks remaining.`;
+  hudDom.attackBar.textContent = `${count} 공격 남음.`;
 }
+
 
 function updateLivesDOM(lives, prevLives = lives) {
   const safeLives = Math.max(0, Math.floor(lives));

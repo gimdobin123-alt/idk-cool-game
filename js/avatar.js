@@ -13,6 +13,8 @@ const R6_RUN_SWAY_X = 0.9;         // 앞·뒤 달리기 좌우 체중 이동(px
 const R6_RUN_SWAY_ROT = 0.042;     // 앞·뒤 달리기 몸통 기울기(rad, 약 2.4°)
 const R6_RUN_ARM_OUT_ROT = 0.17;   // 뒤로 빠지는 팔 바깥 기울기(rad, 약 9.7°)
 const R6_RUN_ARM_IN_ROT = 0.04;    // 앞으로 나오는 팔 안쪽 기울기(rad, 정면 전용 약 2.3°)
+const R6_RUN_ARM_MIN_SCALE_Y = 0.90; // 카메라에서 먼 팔 길이 비율
+const R6_RUN_ARM_MAX_SCALE_Y = 1.04; // 카메라에 가까운 팔 길이 비율
 const JUMP_ARM_SPREAD = Math.PI / 4; // 점프 팔 벌림 각도 (45°)
 
 function shadeR6Hex(hex, factor) {
@@ -220,6 +222,8 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   let tRightArmY = R6_SHOULDER_PIVOT_Y;
   let tLeftLegY = R6_HIP_Y;
   let tRightLegY = R6_HIP_Y;
+  let tLeftArmScaleY = 1;
+  let tRightArmScaleY = 1;
   let tLeftLegScaleY = 1;
   let tRightLegScaleY = 1;
 
@@ -289,7 +293,7 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tHeadY = R6_HEAD_Y + c2 * 0.6;
       tHeadRot = -fwd * 0.05;
     } else {
-      // 앞·뒤 달리기: 부드러운 연속 명암 + 미세한 몸 기울기 + 팔 깊이별 기울임
+      // 앞·뒤 달리기: 부드러운 연속 명암 + 미세한 몸 기울기 + 팔 깊이별 기울임 & 미세 신축
       avatar.walkPhase += safeDt * 12.4;
       const s = Math.sin(avatar.walkPhase); // +1: 왼다리 앞/들림, 오른다리 뒤/지탱
       const isBack = facing === 'up';
@@ -305,6 +309,14 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tShadeRL = lerpNum(R6_RUN_DEPTH_SHADE, 1, camRL);
       tShadeLA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camLA);
       tShadeRA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camRA);
+
+      // 가까운 팔은 살짝 길어지고(1.04), 먼 팔은 살짝 짧아지되(0.90) 어깨 윗선(-44px)은 고정
+      tLeftArmScaleY = lerpNum(R6_RUN_ARM_MIN_SCALE_Y, R6_RUN_ARM_MAX_SCALE_Y, camLA);
+      tRightArmScaleY = lerpNum(R6_RUN_ARM_MIN_SCALE_Y, R6_RUN_ARM_MAX_SCALE_Y, camRA);
+
+      const armTopOffset = R6_LIMB_H * 0.25; // originY=0.25 -> 위쪽 절반 5.5px
+      tLeftArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tLeftArmScaleY);
+      tRightArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tRightArmScaleY);
 
       // 물리적으로 뒤로 빠지는 팔일수록 바깥쪽으로 살짝 벌어지게 교차
       const lArmBack01 = lFront01;
@@ -345,6 +357,8 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   leftLeg.y = lerpNum(leftLeg.y, tLeftLegY, limbSmooth);
   rightLeg.y = lerpNum(rightLeg.y, tRightLegY, limbSmooth);
 
+  leftArm.scaleY = lerpNum(leftArm.scaleY, tLeftArmScaleY, limbSmooth);
+  rightArm.scaleY = lerpNum(rightArm.scaleY, tRightArmScaleY, limbSmooth);
   leftLeg.scaleY = lerpNum(leftLeg.scaleY, tLeftLegScaleY, limbSmooth);
   rightLeg.scaleY = lerpNum(rightLeg.scaleY, tRightLegScaleY, limbSmooth);
 

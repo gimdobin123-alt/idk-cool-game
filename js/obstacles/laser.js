@@ -39,8 +39,7 @@
     burstBodyColor: 0xff2a2a,
     burstEndColor: 0xd50000,
     burstCoreColor: 0xffffff,
-    burstCoreCoolColor: 0xff8a80,
-    shadowColor: 0x0f172a
+    burstCoreCoolColor: 0xff8a80
   };
 
   let lastSpawnAngle = null;
@@ -130,37 +129,6 @@
     gfx.lineTo(pA.x - nx * hwA, pA.y - ny * hwA);
     gfx.closePath();
     gfx.fillPath();
-  }
-
-  // 바닥 그림자 선 + 조준점 수직 기준선 (2.5D에서 높이 착시 방지)
-  function drawFloorGuide(gfx, seg, cx, cy, beamZ, state) {
-    gfx.clear();
-    if (state.alpha <= 0.005) return;
-
-    const sA = gridToScreen(seg.ax, seg.ay);
-    const sB = gridToScreen(seg.bx, seg.by);
-    const sdx = sB.x - sA.x;
-    const sdy = sB.y - sA.y;
-    const len = Math.hypot(sdx, sdy) || 1;
-    const nx = -sdy / len;
-    const ny = sdx / len;
-
-    drawRibbon(gfx, sA, sB, nx, ny, state.shadowHalf, LASER_CFG.shadowColor, state.shadowAlpha * state.alpha);
-
-    if (state.phase === 'prep') {
-      const anchorFloor = gridToScreen(cx, cy);
-      const anchorBeam = gridToBeamScreen(cx, cy, beamZ);
-
-      gfx.lineStyle(1.4 * anchorFloor.scale, LASER_CFG.prepCoreColor, 0.36 * state.alpha);
-      gfx.beginPath();
-      gfx.moveTo(anchorFloor.x, anchorFloor.y);
-      gfx.lineTo(anchorBeam.x, anchorBeam.y);
-      gfx.strokePath();
-
-      gfx.fillStyle(LASER_CFG.prepCoreColor, 0.45 * state.alpha);
-      gfx.fillCircle(anchorFloor.x, anchorFloor.y, 2.8 * anchorFloor.scale);
-      gfx.fillCircle(anchorBeam.x, anchorBeam.y, 2.3 * anchorBeam.scale);
-    }
   }
 
   function drawLaser(gfx, seg, beamZ, state) {
@@ -256,7 +224,6 @@
       const dy = Math.sin(angle);
       const seg = clipLineToBox(cx, cy, dx, dy);
 
-      const shadowGfx = scene.add.graphics().setDepth(85);
       const beamGfx = scene.add.graphics().setDepth(100 + cy * 10 + 2);
 
       const tickSec = typeof ATTACK_TICK_SEC === 'number' ? ATTACK_TICK_SEC : 0.5;
@@ -276,7 +243,6 @@
         phase: 'prep', // 'prep' -> 'snap' -> 'shrink'
         hasHit: false,
         done: false,
-        shadowGfx,
         beamGfx,
 
         triggerFire() {
@@ -346,12 +312,6 @@
             const prepT = clamp01(this.prepElapsed / expectedPrepSec);
             const lateBoost = prepT > 0.78 ? (prepT - 0.78) / 0.22 : 0;
 
-            drawFloorGuide(this.shadowGfx, this.seg, this.cx, this.cy, this.beamZ, {
-              phase: 'prep',
-              alpha: fadeIn,
-              shadowHalf: 1.8,
-              shadowAlpha: 0.16
-            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'prep',
               alpha: fadeIn,
@@ -376,12 +336,6 @@
               this.tryHitPlayer(sc);
             }
 
-            drawFloorGuide(this.shadowGfx, this.seg, this.cx, this.cy, this.beamZ, {
-              phase: 'burst',
-              alpha: 1,
-              shadowHalf: lerpNum(1.8, 12, e),
-              shadowAlpha: lerpNum(0.16, 0.22, e)
-            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'burst',
               alpha: 1,
@@ -404,12 +358,6 @@
               this.tryHitPlayer(sc);
             }
 
-            drawFloorGuide(this.shadowGfx, this.seg, this.cx, this.cy, this.beamZ, {
-              phase: 'burst',
-              alpha: alphaFade,
-              shadowHalf: 12 * widthK,
-              shadowAlpha: 0.22
-            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'burst',
               alpha: alphaFade,
@@ -424,13 +372,11 @@
             });
           } else {
             this.done = true;
-            this.shadowGfx.clear();
             this.beamGfx.clear();
           }
         },
 
         destroy() {
-          if (this.shadowGfx) this.shadowGfx.destroy();
           if (this.beamGfx) this.beamGfx.destroy();
         }
       };

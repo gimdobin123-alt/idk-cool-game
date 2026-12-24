@@ -8,9 +8,11 @@ const R6_HEAD_SIZE = Math.round(R6_STUD * 1.27);            // 14px
 const R6_HEAD_Y = -R6_LIMB_H * 2 - R6_HEAD_SIZE * 0.5;      // -51px
 
 const R6_BACK_SHADE = 0.86;        // 옆모습에서 몸통 뒤에 고정된 팔다리 음영
-const R6_RUN_DEPTH_SHADE = 0.78;   // 앞·뒤 달리기에서 뒤로 빠지는 팔다리 최소 명암 (조절 포인트)
+const R6_RUN_DEPTH_SHADE = 0.78;   // 앞·뒤 달리기에서 뒤로 빠지는 팔다리 최소 명암
 const R6_RUN_SWAY_X = 0.9;         // 앞·뒤 달리기 좌우 체중 이동(px)
 const R6_RUN_SWAY_ROT = 0.042;     // 앞·뒤 달리기 몸통 기울기(rad, 약 2.4°)
+const R6_RUN_ARM_OUT_ROT = 0.17;   // 뒤로 빠지는 팔 바깥 기울기(rad, 약 9.7°)
+const R6_RUN_ARM_IN_ROT = 0.04;    // 앞으로 나오는 팔 안쪽 기울기(rad, 정면 전용 약 2.3°)
 const JUMP_ARM_SPREAD = Math.PI / 4; // 점프 팔 벌림 각도 (45°)
 
 function shadeR6Hex(hex, factor) {
@@ -287,7 +289,7 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tHeadY = R6_HEAD_Y + c2 * 0.6;
       tHeadRot = -fwd * 0.05;
     } else {
-      // 앞·뒤 달리기: 부드러운 연속 명암 + 미세한 몸 기울기 (어깨 고정, 찌그러짐 없음)
+      // 앞·뒤 달리기: 부드러운 연속 명암 + 미세한 몸 기울기 + 팔 깊이별 기울임
       avatar.walkPhase += safeDt * 12.4;
       const s = Math.sin(avatar.walkPhase); // +1: 왼다리 앞/들림, 오른다리 뒤/지탱
       const isBack = facing === 'up';
@@ -304,9 +306,13 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tShadeLA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camLA);
       tShadeRA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camRA);
 
-      // 어깨·팔 길이는 고정하고 아주 작은 바깥 여유 각도만 유지
-      tLeftArmRot = 0.02;
-      tRightArmRot = -0.02;
+      // 물리적으로 뒤로 빠지는 팔일수록 바깥쪽으로 살짝 벌어지게 교차
+      const lArmBack01 = lFront01;
+      const rArmBack01 = 1 - lFront01;
+      const fwdArmRot = isBack ? 0.01 : -R6_RUN_ARM_IN_ROT;
+
+      tLeftArmRot = lerpNum(fwdArmRot, R6_RUN_ARM_OUT_ROT, lArmBack01);
+      tRightArmRot = -lerpNum(fwdArmRot, R6_RUN_ARM_OUT_ROT, rArmBack01);
 
       // 다리는 살짝만 번갈아 들어 올려 접지감 유지
       tLeftLegY = R6_HIP_Y - Math.max(0, s) * 3.2;

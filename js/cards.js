@@ -6,7 +6,7 @@ const CARD_GAP = 44;
 const CARD_REST_Y = GAME_H * 0.52;
 
 const EMPTY_CARDS = [
-  { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
+  { title: '', imageKey: null, description: '', accent: 0x3b82f6 }, 
   { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
   { title: '', imageKey: null, description: '', accent: 0x3b82f6 }
 ];

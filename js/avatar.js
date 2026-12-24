@@ -8,7 +8,10 @@ const R6_HEAD_SIZE = Math.round(R6_STUD * 1.27);            // 14px
 const R6_HEAD_Y = -R6_LIMB_H * 2 - R6_HEAD_SIZE * 0.5;      // -51px
 
 const R6_BACK_SHADE = 0.86;        // 옆모습에서 몸통 뒤에 고정된 팔다리 음영
-const JUMP_ARM_SPREAD = Math.PI / 4; // 점프 팔 벌림 각도 (45°, 위로 더 들려면 Math.PI * 0.65)
+const R6_RUN_DEPTH_SHADE = 0.78;   // 앞·뒤 달리기에서 뒤로 빠지는 팔다리 최소 명암 (조절 포인트)
+const R6_RUN_SWAY_X = 0.9;         // 앞·뒤 달리기 좌우 체중 이동(px)
+const R6_RUN_SWAY_ROT = 0.042;     // 앞·뒤 달리기 몸통 기울기(rad, 약 2.4°)
+const JUMP_ARM_SPREAD = Math.PI / 4; // 점프 팔 벌림 각도 (45°)
 
 function shadeR6Hex(hex, factor) {
   if (factor >= 0.999) return hex;
@@ -16,6 +19,13 @@ function shadeR6Hex(hex, factor) {
   const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
   const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
   return (r << 16) | (g << 8) | b;
+}
+
+function applyPartShade(avatar, key, rect, baseHex, factor) {
+  const shaded = shadeR6Hex(baseHex, factor);
+  if (avatar.appliedColors[key] === shaded) return;
+  avatar.appliedColors[key] = shaded;
+  rect.setFillStyle(shaded, 1);
 }
 
 function drawR6Face(faceGfx, dir) {
@@ -132,12 +142,19 @@ function createR6Avatar(scene, palette = {}) {
     headGroup,
     faceGfx,
     colors,
+    shades: { la: 1, ra: 1, ll: 1, rl: 1 },
+    appliedColors: {
+      la: colors.leftArm,
+      ra: colors.rightArm,
+      ll: colors.leftLeg,
+      rl: colors.rightLeg
+    },
     lastDir: 'down',
     walkPhase: 0
   };
 }
 
-// 방향이 바뀔 때만 1번 실행 (달리는 중 레이어·색상 깜빡임 없음)
+// 방향이 바뀔 때만 레이어 순서 변경 (달리는 중 깜빡임 없음)
 function applyR6Facing(avatar, dir) {
   const { rig, torso, leftArm, rightArm, leftLeg, rightLeg, headGroup, faceGfx, colors } = avatar;
 
@@ -150,35 +167,27 @@ function applyR6Facing(avatar, dir) {
     leftLeg.x = 0;
     rightLeg.x = 0;
     [leftArm, leftLeg, torso, rightLeg, rightArm, headGroup].forEach((part) => rig.bringToTop(part));
-    leftArm.setFillStyle(shadeR6Hex(colors.leftArm, R6_BACK_SHADE), 1);
-    rightArm.setFillStyle(colors.rightArm, 1);
-    leftLeg.setFillStyle(shadeR6Hex(colors.leftLeg, R6_BACK_SHADE), 1);
-    rightLeg.setFillStyle(colors.rightLeg, 1);
-    return;
-  }
-
-  if (dir === 'left') {
+    avatar.shades = { la: R6_BACK_SHADE, ra: 1, ll: R6_BACK_SHADE, rl: 1 };
+  } else if (dir === 'left') {
     leftArm.x = 0;
     rightArm.x = 0;
     leftLeg.x = 0;
     rightLeg.x = 0;
     [rightArm, rightLeg, torso, leftLeg, leftArm, headGroup].forEach((part) => rig.bringToTop(part));
-    leftArm.setFillStyle(colors.leftArm, 1);
-    rightArm.setFillStyle(shadeR6Hex(colors.rightArm, R6_BACK_SHADE), 1);
-    leftLeg.setFillStyle(colors.leftLeg, 1);
-    rightLeg.setFillStyle(shadeR6Hex(colors.rightLeg, R6_BACK_SHADE), 1);
-    return;
+    avatar.shades = { la: 1, ra: R6_BACK_SHADE, ll: 1, rl: R6_BACK_SHADE };
+  } else {
+    leftArm.x = -R6_STUD * 1.5;
+    rightArm.x = R6_STUD * 1.5;
+    leftLeg.x = -R6_STUD * 0.5;
+    rightLeg.x = R6_STUD * 0.5;
+    [leftLeg, rightLeg, torso, leftArm, rightArm, headGroup].forEach((part) => rig.bringToTop(part));
+    avatar.shades = { la: 1, ra: 1, ll: 1, rl: 1 };
   }
 
-  leftArm.x = -R6_STUD * 1.5;
-  rightArm.x = R6_STUD * 1.5;
-  leftLeg.x = -R6_STUD * 0.5;
-  rightLeg.x = R6_STUD * 0.5;
-  [leftLeg, rightLeg, torso, leftArm, rightArm, headGroup].forEach((part) => rig.bringToTop(part));
-  leftArm.setFillStyle(colors.leftArm, 1);
-  rightArm.setFillStyle(colors.rightArm, 1);
-  leftLeg.setFillStyle(colors.leftLeg, 1);
-  rightLeg.setFillStyle(colors.rightLeg, 1);
+  applyPartShade(avatar, 'la', leftArm, colors.leftArm, avatar.shades.la);
+  applyPartShade(avatar, 'ra', rightArm, colors.rightArm, avatar.shades.ra);
+  applyPartShade(avatar, 'll', leftLeg, colors.leftLeg, avatar.shades.ll);
+  applyPartShade(avatar, 'rl', rightLeg, colors.rightLeg, avatar.shades.rl);
 }
 
 function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt = 0.016) {
@@ -209,15 +218,20 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   let tRightArmY = R6_SHOULDER_PIVOT_Y;
   let tLeftLegY = R6_HIP_Y;
   let tRightLegY = R6_HIP_Y;
-  let tLeftArmScaleY = 1;
-  let tRightArmScaleY = 1;
   let tLeftLegScaleY = 1;
   let tRightLegScaleY = 1;
 
+  let tRigX = 0;
   let tBobY = 0;
   let tRigRot = 0;
   let tHeadY = R6_HEAD_Y;
   let tHeadRot = 0;
+
+  // 목표 명암 기본값 (옆모습은 고정, 앞·뒤는 기본 1)
+  let tShadeLA = facing === 'right' ? R6_BACK_SHADE : 1;
+  let tShadeRA = facing === 'left' ? R6_BACK_SHADE : 1;
+  let tShadeLL = facing === 'right' ? R6_BACK_SHADE : 1;
+  let tShadeRL = facing === 'left' ? R6_BACK_SHADE : 1;
 
   if (inAir && isSlamming) {
     if (isSide) {
@@ -228,7 +242,7 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tRightArmRot = -2.8;
     }
   } else if (inAir) {
-    // 단일 깔끔한 점프 포즈 (단계 전환·떨림·찌그러짐 없음)
+    // 점프 포즈 유지
     if (isSide) {
       tLeftArmRot = -fwd * JUMP_ARM_SPREAD;
       tRightArmRot = fwd * JUMP_ARM_SPREAD;
@@ -246,7 +260,7 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
     }
   } else if (isMoving) {
     if (isSide) {
-      // 옆 달리기: 직전 버전 감각 그대로 유지
+      // 옆 달리기: 기존 느낌 그대로 유지
       avatar.walkPhase += safeDt * 12.8;
       const s = Math.sin(avatar.walkPhase);
       const c2 = Math.cos(avatar.walkPhase * 2);
@@ -273,30 +287,35 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
       tHeadY = R6_HEAD_Y + c2 * 0.6;
       tHeadRot = -fwd * 0.05;
     } else {
-      // 앞·뒤 달리기: 어깨 상단은 몸통 윗선(-44px)에 고정, 손끝만 교차 스윙
-      avatar.walkPhase += safeDt * 12.5;
-      const s = Math.sin(avatar.walkPhase);
-      const lBack = (1 + s) * 0.5; // 왼다리가 들릴 때 1
-      const rBack = (1 - s) * 0.5; // 오른다리가 들릴 때 1
-      const armTopOffset = R6_LIMB_H * 0.25; // 5.5px
+      // 앞·뒤 달리기: 부드러운 연속 명암 + 미세한 몸 기울기 (어깨 고정, 찌그러짐 없음)
+      avatar.walkPhase += safeDt * 12.4;
+      const s = Math.sin(avatar.walkPhase); // +1: 왼다리 앞/들림, 오른다리 뒤/지탱
+      const isBack = facing === 'up';
+      const lFront01 = (s + 1) * 0.5;
 
-      tLeftLegY = R6_HIP_Y - Math.max(0, s) * 3.8;
-      tRightLegY = R6_HIP_Y - Math.max(0, -s) * 3.8;
+      // 카메라 기준 가까운 팔다리 = 밝음(1.0), 먼 팔다리 = 어두움(R6_RUN_DEPTH_SHADE)
+      const camLL = isBack ? 1 - lFront01 : lFront01;
+      const camRL = 1 - camLL;
+      const camLA = 1 - camLL; // 왼다리와 반대 박자
+      const camRA = camLL;
 
-      // 반대쪽 팔과 짝지어 뒤로 빠지는 손끝만 12% 축소 (어깨 으쓱거림 제거)
-      tLeftArmScaleY = 1 - rBack * 0.12;
-      tRightArmScaleY = 1 - lBack * 0.12;
+      tShadeLL = lerpNum(R6_RUN_DEPTH_SHADE, 1, camLL);
+      tShadeRL = lerpNum(R6_RUN_DEPTH_SHADE, 1, camRL);
+      tShadeLA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camLA);
+      tShadeRA = lerpNum(R6_RUN_DEPTH_SHADE, 1, camRA);
 
-      // 몸통에 붙지 않게 약 1.7°~4.6°의 미세한 바깥 각도만 부여
-      tLeftArmRot = 0.03 + rBack * 0.05;
-      tRightArmRot = -(0.03 + lBack * 0.05);
+      // 어깨·팔 길이는 고정하고 아주 작은 바깥 여유 각도만 유지
+      tLeftArmRot = 0.02;
+      tRightArmRot = -0.02;
 
-      // scaleY·미세 회전으로 올라오는 만큼 내려서 어깨 윗선을 몸통과 나란히 유지
-      tLeftArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tLeftArmScaleY) + rBack * 0.35;
-      tRightArmY = R6_SHOULDER_PIVOT_Y - armTopOffset * (1 - tRightArmScaleY) + lBack * 0.35;
+      // 다리는 살짝만 번갈아 들어 올려 접지감 유지
+      tLeftLegY = R6_HIP_Y - Math.max(0, s) * 3.2;
+      tRightLegY = R6_HIP_Y - Math.max(0, -s) * 3.2;
 
-      // 머리·몸통·어깨를 한 덩어리로 바운스
-      tBobY = -Math.abs(s) * 1.6;
+      // 발 디딘 쪽(지지 다리)으로 몸을 아주 살짝 실어 자연스럽게 흔들림
+      tRigX = s * R6_RUN_SWAY_X;
+      tRigRot = s * R6_RUN_SWAY_ROT;
+      tBobY = -Math.abs(s) * 1.4;
       tHeadY = R6_HEAD_Y;
     }
   } else {
@@ -308,7 +327,7 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   }
 
   const limbSmooth = inAir ? fastSmooth : smooth;
-  const { leftArm, rightArm, leftLeg, rightLeg, rig, headGroup } = avatar;
+  const { leftArm, rightArm, leftLeg, rightLeg, rig, headGroup, colors, shades } = avatar;
 
   leftArm.rotation = lerpNum(leftArm.rotation, tLeftArmRot, limbSmooth);
   rightArm.rotation = lerpNum(rightArm.rotation, tRightArmRot, limbSmooth);
@@ -320,14 +339,23 @@ function animateR6(avatar, dir, isMoving, wz, isSlamming = false, time = 0, dt =
   leftLeg.y = lerpNum(leftLeg.y, tLeftLegY, limbSmooth);
   rightLeg.y = lerpNum(rightLeg.y, tRightLegY, limbSmooth);
 
-  leftArm.scaleY = lerpNum(leftArm.scaleY, tLeftArmScaleY, limbSmooth);
-  rightArm.scaleY = lerpNum(rightArm.scaleY, tRightArmScaleY, limbSmooth);
   leftLeg.scaleY = lerpNum(leftLeg.scaleY, tLeftLegScaleY, limbSmooth);
   rightLeg.scaleY = lerpNum(rightLeg.scaleY, tRightLegScaleY, limbSmooth);
 
+  rig.x = lerpNum(rig.x, tRigX, smooth);
   rig.y = lerpNum(rig.y, tBobY, smooth);
   rig.rotation = lerpNum(rig.rotation, tRigRot, smooth);
 
   headGroup.y = lerpNum(headGroup.y, tHeadY, smooth);
   headGroup.rotation = lerpNum(headGroup.rotation, tHeadRot, smooth);
+
+  shades.la = lerpNum(shades.la, tShadeLA, smooth);
+  shades.ra = lerpNum(shades.ra, tShadeRA, smooth);
+  shades.ll = lerpNum(shades.ll, tShadeLL, smooth);
+  shades.rl = lerpNum(shades.rl, tShadeRL, smooth);
+
+  applyPartShade(avatar, 'la', leftArm, colors.leftArm, shades.la);
+  applyPartShade(avatar, 'ra', rightArm, colors.rightArm, shades.ra);
+  applyPartShade(avatar, 'll', leftLeg, colors.leftLeg, shades.ll);
+  applyPartShade(avatar, 'rl', rightLeg, colors.rightLeg, shades.rl);
 }

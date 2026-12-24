@@ -1,7 +1,7 @@
 
 // ===== 로블록스 R6 표준 비율 상수 (1 stud = 11px) =====
 const R6_STUD = 11;
-const R6_LIMB_H = R6_STUD * 2;                              // 22px
+const R6_LIMB_H = R6_STUD * 2;                              // 22px 
 const R6_HIP_Y = -R6_LIMB_H;                                // -22px
 const R6_TORSO_Y = -R6_LIMB_H * 1.5;                        // -33px
 const R6_SHOULDER_PIVOT_Y = -R6_LIMB_H * 2 + R6_STUD * 0.5; // -38.5px

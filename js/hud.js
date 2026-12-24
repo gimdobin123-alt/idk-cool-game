@@ -1,4 +1,4 @@
-// ===== HUD DOM 컨트롤러 =====
+ // ===== HUD DOM 컨트롤러 =====
 const hudDom = {
   attackBar: document.getElementById('attack-bar'),
   bottomHud: document.getElementById('bottom-hud'),

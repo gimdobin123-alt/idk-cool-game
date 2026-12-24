@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>7x7 생존 게임 — 맵 &amp; R6 아바타</title>
+  <title>7x7 생존 게임 — 맵 · R6 아바타 · 카드 선택 연출</title>
   <style>
     * {
       box-sizing: border-box;
@@ -28,7 +28,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: "Apple SD Gothic Neo", "Malgun Gothic", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     #game-wrap {
       width: 100%;
@@ -60,7 +60,7 @@
 </head>
 <body>
   <div id="game-wrap"></div>
-  <div class="hint">이동: WASD / 방향키 · 점프: Space</div>
+  <div class="hint">이동: WASD / 방향키 · 점프: Space · 테스트 리셋: R</div>
 
   <script>
     // ===== 1. 로블록스 R6 표준 비율 상수 (1 stud = 11px) =====
@@ -84,7 +84,6 @@
       faceGfx.lineStyle(1.4, 0x111827, 1);
 
       if (dir === 'down') {
-        // 정면: 두 눈 + 입
         faceGfx.fillRoundedRect(-3.6, -2.8, 1.9, 2.8, 0.85);
         faceGfx.fillRoundedRect(1.7, -2.8, 1.9, 2.8, 0.85);
         faceGfx.beginPath();
@@ -94,7 +93,6 @@
       }
 
       if (dir === 'right') {
-        // 우측면: 원근감을 위해 오른쪽(먼 쪽) 눈을 살짝 좁게
         faceGfx.fillRoundedRect(0.7, -2.8, 1.7, 2.8, 0.8);
         faceGfx.fillRoundedRect(3.8, -2.8, 1.3, 2.6, 0.65);
         faceGfx.beginPath();
@@ -103,7 +101,6 @@
         return;
       }
 
-      // 좌측면 ('left')
       faceGfx.fillRoundedRect(-5.1, -2.8, 1.3, 2.6, 0.65);
       faceGfx.fillRoundedRect(-2.4, -2.8, 1.7, 2.8, 0.8);
       faceGfx.beginPath();
@@ -111,7 +108,6 @@
       faceGfx.strokePath();
     }
 
-    // 몸통 정면(2x2) / 측면(1x2)을 외곽선 찌그러짐 없이 그리기
     function drawR6Torso(torsoGfx, dir, colors) {
       const isSide = dir === 'left' || dir === 'right';
       const w = isSide ? R6_STUD : R6_STUD * 2;
@@ -127,25 +123,21 @@
     // ===== 3. R6 아바타 생성 (머리·몸통·팔·다리·그림자) =====
     function createR6Avatar(scene, palette = {}) {
       const colors = {
-        head: palette.head ?? 0xfde047,       // 노란 머리
-        torso: palette.torso ?? 0x3b82f6,     // 파란 몸통
+        head: palette.head ?? 0xfde047,
+        torso: palette.torso ?? 0x3b82f6,
         leftArm: palette.leftArm ?? 0xfde047,
         rightArm: palette.rightArm ?? 0xfde047,
-        leftLeg: palette.leftLeg ?? 0x22c55e, // 초록 다리
+        leftLeg: palette.leftLeg ?? 0x22c55e,
         rightLeg: palette.rightLeg ?? 0x22c55e,
         outline: palette.outline ?? 0x1e293b
       };
 
       const container = scene.add.container(0, 0);
-
-      // 바닥 그림자 (발바닥 너비 22px 기준)
       const shadow = scene.add.ellipse(0, 0, 34, 13, 0x0f172a, 0.36);
 
-      // body: 점프 높이(-wz) 전용 / rig: 걷기 흔들림·착지 찌그러짐 전용
       const body = scene.add.container(0, 0);
       const rig = scene.add.container(0, 0);
 
-      // 다리: 1x2x1, 서로 틈 없이 밀착
       const leftLeg = scene.add
         .rectangle(-R6_STUD * 0.5, R6_HIP_Y, R6_STUD, R6_LIMB_H, colors.leftLeg)
         .setOrigin(0.5, 0)
@@ -155,12 +147,10 @@
         .setOrigin(0.5, 0)
         .setStrokeStyle(2, colors.outline);
 
-      // 몸통: 정면/후면 2x2, 측면 1x2
       const torso = scene.add.graphics();
       torso.setPosition(0, R6_TORSO_Y);
       drawR6Torso(torso, 'down', colors);
 
-      // 팔: 1x2x1, 몸통 양옆에 밀착 (어깨 관절 pivot: originY = 0.25)
       const leftArm = scene.add
         .rectangle(-R6_STUD * 1.5, R6_SHOULDER_PIVOT_Y, R6_STUD, R6_LIMB_H, colors.leftArm)
         .setOrigin(0.5, 0.25)
@@ -170,7 +160,6 @@
         .setOrigin(0.5, 0.25)
         .setStrokeStyle(2, colors.outline);
 
-      // 클래식 R6 둥근 실린더형 머리 (14x14)
       const headGroup = scene.add.container(0, R6_HEAD_Y);
       const headHalf = R6_HEAD_SIZE * 0.5;
       const headGfx = scene.add.graphics();
@@ -222,7 +211,6 @@
         leftLeg.x = 0;
         rightLeg.x = 0;
 
-        // 진행 방향 기준 뒤쪽 팔다리 → 몸통 → 앞쪽 팔다리 → 머리 순으로 배치
         const order = dir === 'right'
           ? [leftArm, leftLeg, torso, rightLeg, rightArm, headGroup]
           : [rightArm, rightLeg, torso, leftLeg, leftArm, headGroup];
@@ -251,7 +239,6 @@
       const safeDt = Math.min(0.05, Math.max(0.001, dt || 0.016));
       const smooth = 1 - Math.exp(-18 * safeDt);
 
-      // 방향이 바뀐 프레임에만 얼굴·몸통 폭·레이어 순서 갱신
       if (avatar.lastDir !== facing) {
         avatar.lastDir = facing;
         applyR6Facing(avatar, facing);
@@ -261,7 +248,6 @@
       const isSide = facing === 'left' || facing === 'right';
       const sideSign = facing === 'right' ? -1 : 1;
 
-      // 착지 탄성 트리거
       if (avatar.wasInAir && !inAir) {
         avatar.landSquash = 1;
       }
@@ -285,14 +271,13 @@
       let tScaleY = 1;
 
       if (inAir && isSlamming) {
-        // 엉덩이 찍기(하강) 호환 포즈
         tLeftArmRot = isSide ? sideSign * 2.5 : 2.8;
         tRightArmRot = isSide ? sideSign * 2.5 : -2.8;
         tScaleX = 1.12;
         tScaleY = 0.88;
       } else if (inAir) {
         // 점프(공중) 포즈: 팔을 아래 바깥쪽으로 45도 벌림
-        const armSpread = Math.PI / 4; // 45도
+        const armSpread = Math.PI / 4;
 
         if (isSide) {
           tLeftArmRot = sideSign * armSpread;
@@ -310,7 +295,6 @@
         tScaleX = 0.97;
         tScaleY = 1.04;
       } else if (isMoving) {
-        // 걷기 애니메이션
         avatar.walkPhase += safeDt * 12;
         const s = Math.sin(avatar.walkPhase);
 
@@ -333,14 +317,12 @@
           tBobY = -Math.abs(s) * 1.8;
         }
       } else {
-        // 정지 호흡 애니메이션
         const breath = Math.sin(time * 0.004);
         tBobY = breath * 0.6;
         tLeftArmRot = isSide ? 0 : 0.025 * breath;
         tRightArmRot = isSide ? 0 : -0.025 * breath;
       }
 
-      // 착지 찌그러짐 반영
       if (avatar.landSquash > 0) {
         tScaleX += avatar.landSquash * 0.1;
         tScaleY -= avatar.landSquash * 0.1;
@@ -373,15 +355,14 @@
 
     const BOARD_CFG = {
       centerX: GAME_W * 0.5,
-      topY: 110,      // 뒷줄(row 0) Y 좌표 (뒷줄 점프 머리 공간 확보)
-      boardH: 408,    // 보드 상판 세로 투영 높이 (앞줄 y = 518)
-      botW: 860,      // 앞줄(row 7) 전체 폭 (좌우 여백 각 210px)
-      sTop: 0.72,     // 뒷줄 폭 비율 (뒷줄 폭 약 619px)
+      topY: 110,
+      boardH: 408,
+      botW: 860,
+      sTop: 0.72,
       sBot: 1.0,
-      wallH: 148      // 전면 절벽 벽 높이 (하단 y = 666, 화면 끝과 54px 간격)
+      wallH: 148
     };
 
-    // 논리 타일 좌표 (gx, gy: 0 ~ 7) -> 화면 좌표 및 깊이 스케일
     function gridToScreen(gx, gy) {
       const u = gx / GRID_SIZE;
       const v = gy / GRID_SIZE;
@@ -420,7 +401,6 @@
       return { p0, p1, p2, p3 };
     }
 
-    // 하늘 그라데이션 + 끝이 보이는 7x7 베벨 체커보드 슬랩 텍스처 생성
     function buildArenaTexture(scene, key) {
       if (scene.textures.exists(key)) {
         scene.textures.remove(key);
@@ -428,7 +408,7 @@
       const tex = scene.textures.createCanvas(key, GAME_W, GAME_H);
       const ctx = tex.getContext();
 
-      // 1) 하늘 그라데이션 (상단 맑은 하늘색 -> 수평선 흰빛 안개 -> 하단 연한 회백색)
+      // 1) 하늘 그라데이션
       const skyGrad = ctx.createLinearGradient(0, 0, 0, GAME_H);
       skyGrad.addColorStop(0.00, '#1492e8');
       skyGrad.addColorStop(0.18, '#3aaaf4');
@@ -440,7 +420,6 @@
       ctx.fillStyle = skyGrad;
       ctx.fillRect(0, 0, GAME_W, GAME_H);
 
-      // 수평선 부근 은은한 대기광
       const horizonGlow = ctx.createRadialGradient(
         GAME_W * 0.5, 430, 80,
         GAME_W * 0.5, 430, 760
@@ -457,7 +436,7 @@
       const frontR = gridToScreen(GRID_SIZE, GRID_SIZE);
       const cliffBottomY = frontL.y + BOARD_CFG.wallH;
 
-      // 2) 절벽 아래쪽 부유 그림자 (끝이 끊겨 공중에 뜬 느낌 강조)
+      // 2) 절벽 아래 부유 그림자
       ctx.save();
       ctx.translate(BOARD_CFG.centerX, cliffBottomY + 24);
       ctx.scale(1, 0.032);
@@ -471,7 +450,6 @@
       ctx.fill();
       ctx.restore();
 
-      // 슬랩 전체 뒤쪽의 미세한 외곽 그림자
       ctx.save();
       ctx.shadowColor = 'rgba(30, 44, 62, 0.22)';
       ctx.shadowBlur = 24;
@@ -488,7 +466,7 @@
       ctx.fill();
       ctx.restore();
 
-      // 3) 전면 세로 줄무늬 절벽 벽면 (하단 끝이 뚜렷하게 보이도록 어둡게 마감)
+      // 3) 전면 세로 줄무늬 절벽 벽면
       for (let col = 0; col < GRID_SIZE; col++) {
         const p0 = gridToScreen(col, GRID_SIZE);
         const p1 = gridToScreen(col + 1, GRID_SIZE);
@@ -521,7 +499,6 @@
         }
       }
 
-      // 절벽 상단 직하 음영(모서리 입체감) + 절벽 맨 아래 끝 마감선
       const topCrease = ctx.createLinearGradient(0, frontL.y, 0, frontL.y + 12);
       topCrease.addColorStop(0, 'rgba(30, 41, 59, 0.16)');
       topCrease.addColorStop(1, 'rgba(30, 41, 59, 0)');
@@ -562,7 +539,7 @@
         }
       }
 
-      // 5) 뒷줄로 갈수록 자연스럽게 스며드는 대기 원근 광택
+      // 5) 대기 원근 광택 & 상판 외곽 하이라이트
       traceQuad(ctx, backL, backR, frontR, frontL);
       const haze = ctx.createLinearGradient(0, backL.y, 0, frontL.y);
       haze.addColorStop(0.0, 'rgba(224, 242, 254, 0.18)');
@@ -571,7 +548,6 @@
       ctx.fillStyle = haze;
       ctx.fill();
 
-      // 상판 외곽선 & 전면 모서리 90도 하이라이트
       ctx.beginPath();
       ctx.moveTo(frontL.x, frontL.y);
       ctx.lineTo(backL.x, backL.y);
@@ -591,7 +567,333 @@
       tex.refresh();
     }
 
-    // ===== 6. Phaser 메인 씬 (맵 + 아바타 + 이동/점프) =====
+    // ===== 6. 중앙 한 칸 뒤 2.5D 원형 시작 버튼 =====
+    function drawEllipseCylinder(gfx, rx, ry, height, fillColor, strokeColor, lineWidth = 1.6) {
+      gfx.clear();
+      gfx.fillStyle(fillColor, 1);
+      gfx.beginPath();
+      gfx.ellipse(0, 0, rx, ry, 0, 0, Math.PI, false); // 아래쪽 호
+      gfx.lineTo(-rx, -height);
+      gfx.lineTo(rx, -height);
+      gfx.closePath();
+      gfx.fillPath();
+
+      gfx.lineStyle(lineWidth, strokeColor, 1);
+      gfx.beginPath();
+      gfx.ellipse(0, 0, rx, ry, 0, 0, Math.PI, false);
+      gfx.strokePath();
+      gfx.beginPath();
+      gfx.moveTo(-rx, 0);
+      gfx.lineTo(-rx, -height);
+      gfx.moveTo(rx, 0);
+      gfx.lineTo(rx, -height);
+      gfx.strokePath();
+    }
+
+    function createStartButton(scene, gx, gy) {
+      const proj = gridToScreen(gx, gy);
+      const tileW = gridToScreen(gx + 0.5, gy).x - gridToScreen(gx - 0.5, gy).x;
+      const tileH = gridToScreen(gx, gy + 0.5).y - gridToScreen(gx, gy - 0.5).y;
+
+      const baseRx = tileW * 0.33;
+      const baseRy = tileH * 0.33;
+      const capRx = baseRx * 0.78;
+      const capRy = baseRy * 0.78;
+      const baseH = 5;
+      const capLift = 11;
+
+      const container = scene.add.container(proj.x, proj.y);
+      container.setDepth(20 + gy * 10);
+
+      // 바닥 파동 링 (눌릴 버튼임을 시각적으로 안내)
+      const pulseRing = scene.add.ellipse(0, 2, baseRx * 2.15, baseRy * 2.15, 0xfbbf24, 0.24);
+      pulseRing.setStrokeStyle(2.5, 0xfde68a, 0.85);
+
+      // 접지 그림자
+      const contactShadow = scene.add.ellipse(0, 3, baseRx * 2.2, baseRy * 2.15, 0x0f172a, 0.28);
+
+      // 다크 슬레이트 받침대
+      const baseSide = scene.add.graphics();
+      drawEllipseCylinder(baseSide, baseRx, baseRy, baseH, 0x334155, 0x1e293b, 1.8);
+      const baseTop = scene.add
+        .ellipse(0, -baseH, baseRx * 2, baseRy * 2, 0x475569, 1)
+        .setStrokeStyle(1.8, 0x1e293b);
+
+      // 눌리는 상단 캡 그룹
+      const capGroup = scene.add.container(0, -baseH);
+      const capSide = scene.add.graphics();
+      drawEllipseCylinder(capSide, capRx, capRy, capLift, 0xd97706, 0x78350f, 1.6);
+
+      const capTop = scene.add
+        .ellipse(0, -capLift, capRx * 2, capRy * 2, 0xfbbf24, 1)
+        .setStrokeStyle(1.8, 0x78350f);
+
+      const capInner = scene.add
+        .ellipse(0, -capLift, capRx * 1.5, capRy * 1.42, 0xfcd34d, 0.65)
+        .setStrokeStyle(1.2, 0xfef3c7, 0.8);
+
+      const capSheen = scene.add.ellipse(-capRx * 0.12, -capLift - capRy * 0.28, capRx * 0.95, capRy * 0.42, 0xffffff, 0.36);
+
+      // 눌림/등장 시 짧게 반짝일 플래시 캡
+      const capFlash = scene.add.ellipse(0, -capLift, capRx * 2, capRy * 2, 0xffffff, 0);
+
+      capGroup.add([capSide, capTop, capInner, capSheen, capFlash]);
+      container.add([pulseRing, contactShadow, baseSide, baseTop, capGroup]);
+
+      return {
+        gx,
+        gy,
+        triggerRadius: 0.44,
+        active: true,
+        pressing: false,
+        capLift,
+        container,
+        pulseRing,
+        capGroup,
+        capFlash
+      };
+    }
+
+    // ===== 7. 카드 선택 연출 상수 (탕탕특공대 스타일: 3장 낙하 -> 뒤집기) =====
+    const CARD_W = 252;
+    const CARD_H = 364;
+    const CARD_R = 20;
+    const CARD_GAP = 44;
+    const CARD_REST_Y = GAME_H * 0.52;
+
+    // 추후 난이도 / 저주 / 장애물 / 업그레이드 선택에 제목·이미지·설명만 채워 호출 가능
+    const EMPTY_CARDS = [
+      { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
+      { title: '', imageKey: null, description: '', accent: 0x3b82f6 },
+      { title: '', imageKey: null, description: '', accent: 0x3b82f6 }
+    ];
+
+    function buildCardVisual(scene, data, index, total, targetX, onPick) {
+      const accent = data.accent ?? 0x3b82f6;
+      const startTilt = index === 0 ? -9 : index === 2 ? 9 : -4;
+      const halfW = CARD_W * 0.5;
+      const halfH = CARD_H * 0.5;
+
+      const container = scene.add.container(targetX, -280);
+      container.setAngle(startTilt);
+      container.setScale(0.92, 1.08);
+
+      // 착지/뒤집기 시 밖으로 퍼지는 테두리 광원
+      const haloGfx = scene.add.graphics();
+      haloGfx.lineStyle(5, 0xfef08a, 1);
+      haloGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+      haloGfx.setAlpha(0);
+
+      // 대기 상태에서 부드럽게 위아래로 떠다니는 내부 그룹
+      const floatGroup = scene.add.container(0, 0);
+
+      // 카드 하단 그림자
+      const shadowGfx = scene.add.graphics();
+      shadowGfx.fillStyle(0x0f172a, 0.34);
+      shadowGfx.fillRoundedRect(-halfW + 4, -halfH + 14, CARD_W, CARD_H, CARD_R);
+
+      // --- 카드 뒷면 ---
+      const backGroup = scene.add.container(0, 0);
+      const backGfx = scene.add.graphics();
+      backGfx.fillStyle(0x1e293b, 1);
+      backGfx.fillRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+      backGfx.lineStyle(5, 0x94a3b8, 1);
+      backGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+
+      // 뒷면 내부 장식 프레임 & 다이아몬드 문양 (텍스트 없음)
+      backGfx.fillStyle(0x273549, 1);
+      backGfx.fillRoundedRect(-halfW + 14, -halfH + 14, CARD_W - 28, CARD_H - 28, 13);
+      backGfx.lineStyle(2, 0x64748b, 0.7);
+      backGfx.strokeRoundedRect(-halfW + 14, -halfH + 14, CARD_W - 28, CARD_H - 28, 13);
+
+      // 대각선 패턴
+      backGfx.lineStyle(1.5, 0x3b82f6, 0.16);
+      for (let offset = -120; offset <= 120; offset += 28) {
+        backGfx.beginPath();
+        backGfx.moveTo(offset - 36, -halfH + 28);
+        backGfx.lineTo(offset + 36, halfH - 28);
+        backGfx.strokePath();
+      }
+
+      // 중앙 다이아몬드 엠블럼
+      backGfx.fillStyle(0x334155, 1);
+      backGfx.lineStyle(2.5, 0xfbbf24, 0.85);
+      backGfx.beginPath();
+      backGfx.moveTo(0, -42);
+      backGfx.lineTo(30, 0);
+      backGfx.lineTo(0, 42);
+      backGfx.lineTo(-30, 0);
+      backGfx.closePath();
+      backGfx.fillPath();
+      backGfx.strokePath();
+
+      backGfx.fillStyle(0xfef08a, 0.85);
+      backGfx.beginPath();
+      backGfx.moveTo(0, -18);
+      backGfx.lineTo(13, 0);
+      backGfx.lineTo(0, 18);
+      backGfx.lineTo(-13, 0);
+      backGfx.closePath();
+      backGfx.fillPath();
+
+      backGroup.add(backGfx);
+
+      // --- 카드 앞면 (제목 / 이미지 / 설명 3개 빈 슬롯) ---
+      const frontGroup = scene.add.container(0, 0);
+      frontGroup.setVisible(false);
+
+      const frontGfx = scene.add.graphics();
+      // 카드 바탕
+      frontGfx.fillStyle(0xf8fafc, 1);
+      frontGfx.fillRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+      frontGfx.lineStyle(5, accent, 1);
+      frontGfx.strokeRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+
+      // 안쪽 얇은 강조 선
+      frontGfx.lineStyle(1.5, 0xffffff, 0.9);
+      frontGfx.strokeRoundedRect(-halfW + 7, -halfH + 7, CARD_W - 14, CARD_H - 14, 15);
+
+      // 1) 제목 슬롯 영역 (상단)
+      frontGfx.fillStyle(0xeef2f7, 1);
+      frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
+      frontGfx.fillRoundedRect(-106, -158, 212, 46, 11);
+      frontGfx.strokeRoundedRect(-106, -158, 212, 46, 11);
+
+      // 2) 카드 이미지 슬롯 영역 (중앙)
+      frontGfx.fillStyle(0xe2e8f0, 0.92);
+      frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
+      frontGfx.fillRoundedRect(-106, -98, 212, 154, 14);
+      frontGfx.strokeRoundedRect(-106, -98, 212, 154, 14);
+
+      // 3) 설명 슬롯 영역 (하단)
+      frontGfx.fillStyle(0xf1f5f9, 1);
+      frontGfx.lineStyle(1.5, 0xcbd5e1, 1);
+      frontGfx.fillRoundedRect(-106, 70, 212, 88, 12);
+      frontGfx.strokeRoundedRect(-106, 70, 212, 88, 12);
+
+      // 빈 텍스트/이미지 오브젝트 (추후 내용만 채워 넣도록 비워둠)
+      const titleText = scene.add
+        .text(0, -135, data.title || '', {
+          fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+          fontSize: '21px',
+          fontStyle: 'bold',
+          color: '#0f172a',
+          align: 'center'
+        })
+        .setOrigin(0.5);
+
+      const imageSlot = scene.add.container(0, -21);
+      if (data.imageKey && scene.textures.exists(data.imageKey)) {
+        const img = scene.add.image(0, 0, data.imageKey);
+        const fitScale = Math.min(188 / img.width, 130 / img.height);
+        img.setScale(fitScale);
+        imageSlot.add(img);
+      }
+
+      const descText = scene.add
+        .text(0, 114, data.description || '', {
+          fontFamily: '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+          fontSize: '14px',
+          color: '#334155',
+          align: 'center',
+          lineSpacing: 4,
+          wordWrap: { width: 192 }
+        })
+        .setOrigin(0.5);
+
+      // 호버 시 테두리 강조 링
+      const hoverRing = scene.add.graphics();
+      hoverRing.lineStyle(4, 0xfbbf24, 1);
+      hoverRing.strokeRoundedRect(-halfW - 3, -halfH - 3, CARD_W + 6, CARD_H + 6, CARD_R + 3);
+      hoverRing.setAlpha(0);
+
+      frontGroup.add([frontGfx, titleText, imageSlot, descText, hoverRing]);
+
+      // 뒤집기·선택 순간의 흰색 반짝임 플래시
+      const flashGfx = scene.add.graphics();
+      flashGfx.fillStyle(0xffffff, 1);
+      flashGfx.fillRoundedRect(-halfW, -halfH, CARD_W, CARD_H, CARD_R);
+      flashGfx.setAlpha(0);
+
+      // 정확한 클릭/호버 판정용 투명 히트존
+      const hitZone = scene.add
+        .rectangle(0, 0, CARD_W, CARD_H, 0x000000, 0)
+        .setInteractive({ useHandCursor: true });
+
+      floatGroup.add([shadowGfx, backGroup, frontGroup, flashGfx, hitZone]);
+      container.add([haloGfx, floatGroup]);
+
+      const card = {
+        index,
+        data,
+        targetX,
+        targetY: CARD_REST_Y,
+        container,
+        haloGfx,
+        floatGroup,
+        backGroup,
+        frontGroup,
+        titleText,
+        imageSlot,
+        descText,
+        hoverRing,
+        flashGfx,
+        hitZone,
+        ready: false,
+        hovered: false
+      };
+
+      hitZone.on('pointerover', () => {
+        if (!card.ready) return;
+        card.hovered = true;
+        scene.tweens.killTweensOf(card.container);
+        scene.tweens.killTweensOf(card.hoverRing);
+        scene.tweens.add({
+          targets: card.container,
+          y: card.targetY - 12,
+          scaleX: 1.06,
+          scaleY: 1.06,
+          duration: 140,
+          ease: 'Quad.easeOut'
+        });
+        scene.tweens.add({
+          targets: card.hoverRing,
+          alpha: 1,
+          duration: 140,
+          ease: 'Quad.easeOut'
+        });
+      });
+
+      hitZone.on('pointerout', () => {
+        if (!card.ready) return;
+        card.hovered = false;
+        scene.tweens.killTweensOf(card.container);
+        scene.tweens.killTweensOf(card.hoverRing);
+        scene.tweens.add({
+          targets: card.container,
+          y: card.targetY,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 160,
+          ease: 'Quad.easeOut'
+        });
+        scene.tweens.add({
+          targets: card.hoverRing,
+          alpha: 0,
+          duration: 160,
+          ease: 'Quad.easeOut'
+        });
+      });
+
+      hitZone.on('pointerdown', () => {
+        if (!card.ready) return;
+        onPick(card);
+      });
+
+      return card;
+    }
+
+    // ===== 8. Phaser 메인 씬 (맵 + 아바타 + 시작 버튼 + 카드 선택 모션) =====
     class MainScene extends Phaser.Scene {
       constructor() {
         super('MainScene');
@@ -601,18 +903,28 @@
         buildArenaTexture(this, 'arenaMap');
         this.add.image(GAME_W * 0.5, GAME_H * 0.5, 'arenaMap').setDepth(0);
 
+        // 중앙(3.5, 3.5)에서 한 칸 뒤(3.5, 2.5) 시작 버튼 생성
+        this.startBtn = createStartButton(this, 3.5, 2.5);
+
         this.player = {
           gx: 3.5,
           gy: 3.5,
           wz: 0,
           vz: 0,
           dir: 'down',
-          moveSpeed: 2.8,   // 초당 타일 이동 수
-          jumpVel: 360,     // 점프 초기 속도
-          gravity: 1050,    // 중력
-          margin: 0.28,     // 슬랩 가장자리 안쪽 여백
-          avatarScale: 1.28 // 확대된 맵 비율에 맞춰 캐릭터도 확대
+          moveSpeed: 2.8,
+          jumpVel: 360,
+          gravity: 1050,
+          margin: 0.28,
+          avatarScale: 1.28
         };
+
+        this.playerLocked = false;
+        this.cardOverlay = null;
+        this.cardItems = [];
+        this.cardSelectActive = false;
+        this.cardSelectReady = false;
+        this.pendingTimers = [];
 
         this.avatar = createR6Avatar(this);
         this.syncAvatarTransform();
@@ -623,7 +935,8 @@
           A: Phaser.Input.Keyboard.KeyCodes.A,
           S: Phaser.Input.Keyboard.KeyCodes.S,
           D: Phaser.Input.Keyboard.KeyCodes.D,
-          SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE
+          SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+          R: Phaser.Input.Keyboard.KeyCodes.R
         });
 
         this.input.keyboard.addCapture([
@@ -635,6 +948,301 @@
         ]);
       }
 
+      scheduleCardTimer(delayMs, callback) {
+        const timer = this.time.delayedCall(delayMs, callback);
+        this.pendingTimers.push(timer);
+        return timer;
+      }
+
+      clearPendingCardTimers() {
+        this.pendingTimers.forEach((t) => {
+          if (t && !t.hasDispatched) t.remove(false);
+        });
+        this.pendingTimers = [];
+      }
+
+      pressStartButton() {
+        const btn = this.startBtn;
+        if (!btn.active || btn.pressing) return;
+
+        btn.active = false;
+        btn.pressing = true;
+        this.playerLocked = true;
+
+        // 1) 버튼 캡이 눌려 들어감 + 흰색 플래시
+        this.tweens.add({
+          targets: btn.capGroup,
+          y: btn.capGroup.y + btn.capLift - 1,
+          duration: 85,
+          ease: 'Quad.easeIn'
+        });
+        this.tweens.add({
+          targets: btn.capFlash,
+          alpha: { from: 0.78, to: 0 },
+          duration: 210,
+          ease: 'Quad.easeOut'
+        });
+
+        // 2) 눌린 뒤 살짝 커졌다가 사라지면서 카드 선택 시작
+        this.scheduleCardTimer(120, () => {
+          this.tweens.add({
+            targets: btn.container,
+            scaleX: { from: 1, to: 0 },
+            scaleY: { from: 1, to: 0 },
+            alpha: 0,
+            duration: 230,
+            ease: 'Back.easeIn',
+            onComplete: () => {
+              btn.container.setVisible(false);
+            }
+          });
+        });
+
+        this.scheduleCardTimer(210, () => {
+          this.openCardSelect(EMPTY_CARDS);
+        });
+      }
+
+      openCardSelect(cards = EMPTY_CARDS, onSelect = null) {
+        this.destroyCardOverlay();
+        this.cardSelectActive = true;
+        this.cardSelectReady = false;
+        this.playerLocked = true;
+
+        const overlay = this.add.container(0, 0).setDepth(1000);
+        this.cardOverlay = overlay;
+
+        // 배경 어둡게 페이드인
+        const backdrop = this.add
+          .rectangle(GAME_W * 0.5, GAME_H * 0.5, GAME_W, GAME_H, 0x0f172a, 1)
+          .setAlpha(0)
+          .setInteractive(); // 뒤쪽 클릭 차단
+        overlay.add(backdrop);
+
+        this.tweens.add({
+          targets: backdrop,
+          alpha: 0.56,
+          duration: 250,
+          ease: 'Quad.easeOut'
+        });
+
+        const total = cards.length;
+        const stepX = CARD_W + CARD_GAP;
+        const startX = GAME_W * 0.5 - ((total - 1) * stepX) * 0.5;
+
+        const cardItems = cards.map((cardData, i) => {
+          const targetX = startX + i * stepX;
+          const card = buildCardVisual(this, cardData, i, total, targetX, (pickedCard) => {
+            this.handleCardPicked(pickedCard, onSelect);
+          });
+          overlay.add(card.container);
+          return card;
+        });
+
+        this.cardItems = cardItems;
+
+        // 카드 3장 낙하 -> 착지 바운드 -> 뒤집기 시퀀스
+        const dropStagger = 110;
+        const flipBaseDelay = 700;
+        const flipStagger = 140;
+
+        cardItems.forEach((card, i) => {
+          const dropDelay = 60 + i * dropStagger;
+
+          // A) 하늘에서 빠르게 낙하
+          this.tweens.add({
+            targets: card.container,
+            y: card.targetY + 20,
+            duration: 330,
+            delay: dropDelay,
+            ease: 'Cubic.easeIn',
+            onComplete: () => {
+              // 착지 시 광원 링 확산
+              card.haloGfx.setScale(1).setAlpha(0.55);
+              this.tweens.add({
+                targets: card.haloGfx,
+                scaleX: 1.15,
+                scaleY: 1.12,
+                alpha: 0,
+                duration: 280,
+                ease: 'Quad.easeOut'
+              });
+
+              // B) 착지 찌그러짐 후 튕겨 오르기
+              this.tweens.add({
+                targets: card.container,
+                scaleX: 1.07,
+                scaleY: 0.92,
+                duration: 75,
+                ease: 'Quad.easeOut',
+                onComplete: () => {
+                  this.tweens.add({
+                    targets: card.container,
+                    y: card.targetY,
+                    angle: 0,
+                    scaleX: 1,
+                    scaleY: 1,
+                    duration: 180,
+                    ease: 'Back.easeOut'
+                  });
+                }
+              });
+            }
+          });
+
+          // C) 카드 뒤집기 (뒷면 -> 앞면)
+          const flipDelay = flipBaseDelay + i * flipStagger;
+          this.scheduleCardTimer(flipDelay, () => {
+            if (!this.cardSelectActive) return;
+
+            this.tweens.add({
+              targets: card.container,
+              scaleX: 0,
+              scaleY: 1.07,
+              y: card.targetY - 18,
+              duration: 135,
+              ease: 'Cubic.easeIn',
+              onComplete: () => {
+                // 정면 전환 순간
+                card.backGroup.setVisible(false);
+                card.frontGroup.setVisible(true);
+                card.flashGfx.setAlpha(0.82);
+
+                this.tweens.add({
+                  targets: card.flashGfx,
+                  alpha: 0,
+                  duration: 260,
+                  ease: 'Quad.easeOut'
+                });
+
+                card.haloGfx.setScale(1).setAlpha(0.75);
+                this.tweens.add({
+                  targets: card.haloGfx,
+                  scaleX: 1.18,
+                  scaleY: 1.14,
+                  alpha: 0,
+                  duration: 360,
+                  ease: 'Quad.easeOut'
+                });
+
+                this.tweens.add({
+                  targets: card.container,
+                  scaleX: 1,
+                  scaleY: 1,
+                  y: card.targetY,
+                  duration: 195,
+                  ease: 'Back.easeOut',
+                  onComplete: () => {
+                    card.ready = true;
+                    if (i === cardItems.length - 1) {
+                      this.cardSelectReady = true;
+                    }
+                  }
+                });
+              }
+            });
+          });
+        });
+      }
+
+      handleCardPicked(pickedCard, onSelect) {
+        if (!this.cardSelectReady) return;
+        this.cardSelectReady = false;
+
+        this.cardItems.forEach((card) => {
+          card.ready = false;
+          this.tweens.killTweensOf(card.container);
+          this.tweens.killTweensOf(card.hoverRing);
+
+          if (card === pickedCard) {
+            card.flashGfx.setAlpha(0.65);
+            this.tweens.add({
+              targets: card.flashGfx,
+              alpha: 0,
+              duration: 260,
+              ease: 'Quad.easeOut'
+            });
+            this.tweens.add({
+              targets: card.container,
+              scaleX: 1.14,
+              scaleY: 1.14,
+              y: card.targetY - 14,
+              duration: 180,
+              ease: 'Back.easeOut',
+              onComplete: () => {
+                this.tweens.add({
+                  targets: card.container,
+                  scaleX: 0.96,
+                  scaleY: 0.96,
+                  alpha: 0,
+                  duration: 200,
+                  ease: 'Quad.easeIn'
+                });
+              }
+            });
+          } else {
+            this.tweens.add({
+              targets: card.container,
+              scaleX: 0.85,
+              scaleY: 0.85,
+              y: card.targetY + 34,
+              alpha: 0,
+              duration: 220,
+              ease: 'Quad.easeIn'
+            });
+          }
+        });
+
+        this.scheduleCardTimer(320, () => {
+          const overlay = this.cardOverlay;
+          this.tweens.add({
+            targets: overlay,
+            alpha: 0,
+            duration: 200,
+            ease: 'Quad.easeOut',
+            onComplete: () => {
+              this.destroyCardOverlay();
+              this.playerLocked = false;
+              if (typeof onSelect === 'function') {
+                onSelect(pickedCard.index, pickedCard.data);
+              }
+            }
+          });
+        });
+      }
+
+      destroyCardOverlay() {
+        this.clearPendingCardTimers();
+        if (this.cardOverlay) {
+          this.cardOverlay.destroy(true);
+          this.cardOverlay = null;
+        }
+        this.cardItems = [];
+        this.cardSelectActive = false;
+        this.cardSelectReady = false;
+      }
+
+      // 테스트용 R키 리셋: 카드 닫고 플레이어·시작 버튼 복구
+      resetStartButtonForTest() {
+        this.destroyCardOverlay();
+        this.tweens.killTweensOf(this.startBtn.container);
+        this.tweens.killTweensOf(this.startBtn.capGroup);
+        this.tweens.killTweensOf(this.startBtn.capFlash);
+
+        if (this.startBtn.container) {
+          this.startBtn.container.destroy(true);
+        }
+        this.startBtn = createStartButton(this, 3.5, 2.5);
+
+        this.player.gx = 3.5;
+        this.player.gy = 3.5;
+        this.player.wz = 0;
+        this.player.vz = 0;
+        this.player.dir = 'down';
+        this.playerLocked = false;
+        this.syncAvatarTransform();
+      }
+
       syncAvatarTransform() {
         const p = this.player;
         const proj = gridToScreen(p.gx, p.gy);
@@ -643,7 +1251,6 @@
         this.avatar.container.setScale(proj.scale * p.avatarScale);
         this.avatar.container.setDepth(100 + p.gy * 10);
 
-        // 점프 시 본체만 위로 올리고, 바닥 그림자는 크기를 줄여 원근 유지
         this.avatar.body.y = -p.wz;
         const shadowRatio = Math.max(0.45, 1 - p.wz / 130);
         this.avatar.shadow.setScale(shadowRatio);
@@ -654,38 +1261,74 @@
         const dt = Math.min(0.05, Math.max(0.001, delta / 1000));
         const p = this.player;
 
-        const left = this.cursors.left.isDown || this.keys.A.isDown;
-        const right = this.cursors.right.isDown || this.keys.D.isDown;
-        const up = this.cursors.up.isDown || this.keys.W.isDown;
-        const down = this.cursors.down.isDown || this.keys.S.isDown;
-
-        let vx = (right ? 1 : 0) - (left ? 1 : 0);
-        let vy = (down ? 1 : 0) - (up ? 1 : 0);
-        const isMoving = vx !== 0 || vy !== 0;
-
-        if (isMoving) {
-          const len = Math.hypot(vx, vy);
-          vx /= len;
-          vy /= len;
-
-          p.gx = Phaser.Math.Clamp(p.gx + vx * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
-          p.gy = Phaser.Math.Clamp(p.gy + vy * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
-
-          if (vx < 0) p.dir = 'left';
-          else if (vx > 0) p.dir = 'right';
-          else if (vy < 0) p.dir = 'up';
-          else if (vy > 0) p.dir = 'down';
+        // R키로 버튼·카드 모션 반복 테스트
+        if (Phaser.Input.Keyboard.JustDown(this.keys.R)) {
+          this.resetStartButtonForTest();
+          return;
         }
 
-        if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE) && p.wz === 0) {
-          p.vz = p.jumpVel;
+        // 시작 버튼 외곽 파동 펄스
+        if (this.startBtn && this.startBtn.active) {
+          const wave = (Math.sin(time * 0.005) + 1) * 0.5;
+          this.startBtn.pulseRing.setScale(0.95 + wave * 0.24);
+          this.startBtn.pulseRing.setAlpha(0.14 + (1 - wave) * 0.34);
         }
+
+        // 카드 뒤집기 완료 후 은은한 상하 부유 애니메이션
+        if (this.cardSelectReady) {
+          this.cardItems.forEach((card) => {
+            if (!card.hovered) {
+              card.floatGroup.y = Math.sin(time * 0.0032 + card.index * 1.1) * 4;
+            }
+          });
+        }
+
+        let isMoving = false;
+
+        if (!this.playerLocked) {
+          const left = this.cursors.left.isDown || this.keys.A.isDown;
+          const right = this.cursors.right.isDown || this.keys.D.isDown;
+          const up = this.cursors.up.isDown || this.keys.W.isDown;
+          const down = this.cursors.down.isDown || this.keys.S.isDown;
+
+          let vx = (right ? 1 : 0) - (left ? 1 : 0);
+          let vy = (down ? 1 : 0) - (up ? 1 : 0);
+          isMoving = vx !== 0 || vy !== 0;
+
+          if (isMoving) {
+            const len = Math.hypot(vx, vy);
+            vx /= len;
+            vy /= len;
+
+            p.gx = Phaser.Math.Clamp(p.gx + vx * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
+            p.gy = Phaser.Math.Clamp(p.gy + vy * p.moveSpeed * dt, p.margin, GRID_SIZE - p.margin);
+
+            if (vx < 0) p.dir = 'left';
+            else if (vx > 0) p.dir = 'right';
+            else if (vy < 0) p.dir = 'up';
+            else if (vy > 0) p.dir = 'down';
+          }
+
+          if (Phaser.Input.Keyboard.JustDown(this.keys.SPACE) && p.wz === 0) {
+            p.vz = p.jumpVel;
+          }
+        }
+
+        // 공중에서 버튼이 눌리더라도 자연스럽게 바닥까지 착지
         if (p.wz > 0 || p.vz > 0) {
           p.vz -= p.gravity * dt;
           p.wz += p.vz * dt;
           if (p.wz <= 0) {
             p.wz = 0;
             p.vz = 0;
+          }
+        }
+
+        // 지면에서 시작 버튼을 밟으면 눌림 -> 사라짐 -> 카드 선택 발동
+        if (this.startBtn && this.startBtn.active && p.wz <= 10) {
+          const dist = Math.hypot(p.gx - this.startBtn.gx, p.gy - this.startBtn.gy);
+          if (dist <= this.startBtn.triggerRadius) {
+            this.pressStartButton();
           }
         }
 

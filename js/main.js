@@ -1,4 +1,6 @@
 // ===== Phaser 메인 씬 =====
+const ATTACK_TICK_SEC = 0.5;
+
 class MainScene extends Phaser.Scene {
   constructor() {
     super('MainScene');
@@ -23,7 +25,16 @@ class MainScene extends Phaser.Scene {
       avatarScale: 1.28
     };
 
-    // 스탠다드 기준 HUD 초기 상태 (기본 1목숨 + 부활 1회 = 하트 2개)
+    // 라운드 상태 (초기엔 라운드 밖 -> 상단 '...' 표시)
+    this.inRound = false;
+    this.roundEnding = false;
+    this.attackTickAccum = 0;
+    this.roundTickCount = 0;
+    this.playerHitCooldown = 0;
+
+    ObstacleManager.clearAll();
+    ObstacleManager.enable('crater', true);
+
     this.initHudState();
 
     this.playerLocked = false;
@@ -49,7 +60,9 @@ class MainScene extends Phaser.Scene {
       THREE: Phaser.Input.Keyboard.KeyCodes.THREE,
       FOUR: Phaser.Input.Keyboard.KeyCodes.FOUR,
       FIVE: Phaser.Input.Keyboard.KeyCodes.FIVE,
-      SIX: Phaser.Input.Keyboard.KeyCodes.SIX
+      SIX: Phaser.Input.Keyboard.KeyCodes.SIX,
+      SEVEN: Phaser.Input.Keyboard.KeyCodes.SEVEN,
+      EIGHT: Phaser.Input.Keyboard.KeyCodes.EIGHT
     });
 
     this.input.keyboard.addCapture([
@@ -69,7 +82,7 @@ class MainScene extends Phaser.Scene {
       hp: 100,
       maxHp: 100
     };
-    updateAttackBarDOM(this.hud.attacksRemaining);
+    updateAttackBarDOM(this.hud.attacksRemaining, this.inRound);
     updateLivesDOM(1 + this.hud.revives);
     updateHpDOM(this.hud.hp, this.hud.maxHp, this.hud.hp);
     setBottomHudDim(false);
@@ -77,7 +90,7 @@ class MainScene extends Phaser.Scene {
 
   setAttacksUI(remaining) {
     this.hud.attacksRemaining = Math.max(0, remaining);
-    updateAttackBarDOM(this.hud.attacksRemaining);
+    updateAttackBarDOM(this.hud.attacksRemaining, this.inRound);
   }
 
   setRevivesUI(revives) {
@@ -91,6 +104,65 @@ class MainScene extends Phaser.Scene {
     this.hud.maxHp = Math.max(25, nextMaxHp);
     this.hud.hp = Phaser.Math.Clamp(nextHp, 0, this.hud.maxHp);
     updateHpDOM(this.hud.hp, this.hud.maxHp, prevHp);
+  }
+
+  startRound(totalAttacks = 60) {
+    this.inRound = true;
+    this.roundEnding = false;
+    this.attackTickAccum = 0;
+    this.roundTickCount = 0;
+    this.hud.maxAttacks = totalAttacks;
+    this.setAttacksUI(totalAttacks);
+  }
+
+  endRound(clearObstacles = false) {
+    this.inRound = false;
+    this.roundEnding = false;
+    this.attackTickAccum = 0;
+    if (clearObstacles) {
+      ObstacleManager.clearAll();
+    }
+    updateAttackBarDOM(this.hud.attacksRemaining, false);
+  }
+
+  stepAttackTick() {
+    if (!this.inRound || this.roundEnding) return;
+
+    this.setAttacksUI(this.hud.attacksRemaining - 1);
+    ObstacleManager.onAttackTick(this, {
+      tick: this.roundTickCount,
+      attacksRemaining: this.hud.attacksRemaining,
+      player: this.player
+    });
+    this.roundTickCount += 1;
+
+    if (this.hud.attacksRemaining <= 0) {
+      this.roundEnding = true;
+    }
+  }
+
+  takeDamage(amount) {
+    if (this.playerHitCooldown > 0 || amount <= 0) return false;
+
+    const nextHp = this.hud.hp - amount;
+    this.playerHitCooldown = 0.45;
+    this.cameras.main.shake(110, 0.0045);
+
+    if (nextHp <= 0) {
+      if (this.hud.revives > 0) {
+        this.setRevivesUI(this.hud.revives - 1);
+        this.setHpUI(this.hud.maxHp, this.hud.maxHp);
+        this.playerHitCooldown = 1.1;
+      } else {
+        this.setHpUI(0);
+        this.setRevivesUI(-1);
+        this.endRound(false);
+      }
+      return true;
+    }
+
+    this.setHpUI(nextHp);
+    return true;
   }
 
   scheduleCardTimer(delayMs, callback) {
@@ -156,7 +228,10 @@ class MainScene extends Phaser.Scene {
     });
 
     this.scheduleCardTimer(230, () => {
-      this.openCardSelect(EMPTY_CARDS);
+      // 카드 선택이 끝나면 테스트 라운드 시작
+      this.openCardSelect(EMPTY_CARDS, () => {
+        this.startRound(60);
+      });
     });
   }
 
@@ -376,6 +451,8 @@ class MainScene extends Phaser.Scene {
 
   resetStartButtonForTest() {
     this.destroyCardOverlay();
+    this.endRound(true);
+
     this.tweens.killTweensOf(this.startBtn.container);
     this.tweens.killTweensOf(this.startBtn.capGroup);
     this.tweens.killTweensOf(this.startBtn.capFlash);
@@ -393,6 +470,8 @@ class MainScene extends Phaser.Scene {
     this.player.vz = 0;
     this.player.dir = 'down';
     this.playerLocked = false;
+    this.playerHitCooldown = 0;
+    this.avatar.body.setAlpha(1);
     this.initHudState();
     this.syncAvatarTransform();
   }
@@ -420,7 +499,7 @@ class MainScene extends Phaser.Scene {
       return;
     }
 
-    // 임시 HUD 상태 테스트 키 (실제 전투 로직 연결 시 제거)
+    // 임시 HUD·장애물 테스트 키
     if (Phaser.Input.Keyboard.JustDown(this.keys.ONE)) {
       this.setHpUI(this.hud.hp - 30);
     }
@@ -438,6 +517,41 @@ class MainScene extends Phaser.Scene {
     }
     if (Phaser.Input.Keyboard.JustDown(this.keys.SIX)) {
       this.setHpUI(this.hud.hp + 25, this.hud.maxHp + 25);
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.SEVEN)) {
+      ObstacleManager.spawn(this, 'crater', {
+        col: Phaser.Math.Clamp(Math.floor(p.gx), 0, GRID_SIZE - 1),
+        row: Phaser.Math.Clamp(Math.floor(p.gy), 0, GRID_SIZE - 1)
+      });
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.EIGHT)) {
+      if (this.inRound) this.endRound(true);
+      else this.startRound(60);
+    }
+
+    // 피격 무적 시간 점멸
+    if (this.playerHitCooldown > 0) {
+      this.playerHitCooldown = Math.max(0, this.playerHitCooldown - dt);
+      this.avatar.body.setAlpha(
+        this.playerHitCooldown > 0 ? (Math.sin(time * 0.045) > 0 ? 0.42 : 1) : 1
+      );
+    }
+
+    // 라운드 중 0.5초 공격 틱
+    if (this.inRound && !this.roundEnding) {
+      this.attackTickAccum += dt;
+      while (this.attackTickAccum >= ATTACK_TICK_SEC && this.inRound && !this.roundEnding) {
+        this.attackTickAccum -= ATTACK_TICK_SEC;
+        this.stepAttackTick();
+      }
+    }
+
+    // 활성 장애물 업데이트
+    ObstacleManager.update(this, dt, time);
+
+    // 마지막 공격이 끝나고 화면의 장애물이 모두 사라지면 라운드 종료('...')
+    if (this.inRound && this.roundEnding && ObstacleManager.getActiveCount() === 0) {
+      this.endRound(false);
     }
 
     if (this.startBtn && this.startBtn.active) {

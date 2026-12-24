@@ -95,7 +95,7 @@
     gfx.clear();
     const centerScale = gridToScreen(cx, cy).scale;
 
-    // 1) 박스 테두리 (준비: 네온 주황→노랑 / 폭발: 커지면서 투명해짐)
+    // 1) 박스 테두리 (흰색 코어 라인 제거, 네온 주황→노랑만 유지)
     if (state.boxAlpha > 0.005) {
       const outerHalf = 0.485 * state.boxScale;
       const thick = 0.098 * state.boxThickScale * state.boxScale;
@@ -119,7 +119,6 @@
         gridToScreen(cx - midHalf, cy + midHalf)
       ];
 
-      // 바깥쪽 네온 발광 (2중 글로우)
       traceScreenPoly(gfx, midPts);
       gfx.lineStyle(22 * centerScale * state.boxThickScale, state.glowColor, state.boxAlpha * 0.22);
       gfx.strokePath();
@@ -128,7 +127,6 @@
       gfx.lineStyle(12 * centerScale * state.boxThickScale, state.glowColor, state.boxAlpha * 0.36);
       gfx.strokePath();
 
-      // 4개 사다리꼴 스트립으로 겹침 없는 원근 테두리 채우기
       gfx.fillStyle(state.coreColor, state.boxAlpha * 0.94);
       traceScreenPoly(gfx, [o0, o1, i1, i0]);
       gfx.fillPath();
@@ -138,14 +136,9 @@
       gfx.fillPath();
       traceScreenPoly(gfx, [o3, o0, i0, i3]);
       gfx.fillPath();
-
-      // 밝은 중심 코어 라인
-      traceScreenPoly(gfx, midPts);
-      gfx.lineStyle(2.4 * centerScale, 0xfffde7, state.boxAlpha * 0.52);
-      gfx.strokePath();
     }
 
-    // 2) 중앙 X 표시 (12꼭짓점 단일 다각형 -> 반투명 겹침 없음)
+    // 2) 중앙 X 표시 (흰색 외곽선/연노랑 혼합 제거)
     if (state.xAlpha > 0.005) {
       const len = 0.265 * state.xScale;
       const t = 0.068 * state.xScale;
@@ -159,7 +152,6 @@
       ];
       const screenPts = localPlus.map(([lx, ly]) => projectTilePt(cx, cy, lx, ly, angle));
 
-      // 바깥쪽 네온 발광
       traceScreenPoly(gfx, screenPts);
       gfx.lineStyle(14 * centerScale, state.glowColor, state.xAlpha * 0.22);
       gfx.strokePath();
@@ -168,14 +160,12 @@
       gfx.lineStyle(6 * centerScale, state.glowColor, state.xAlpha * 0.42);
       gfx.strokePath();
 
-      // 본체 채우기 & 미세 하이라이트
       traceScreenPoly(gfx, screenPts);
-      gfx.fillStyle(lerpColorHex(state.coreColor, 0xfffde7, 0.22), state.xAlpha * 0.96);
+      gfx.fillStyle(state.coreColor, state.xAlpha * 0.96);
       gfx.fillPath();
-      gfx.lineStyle(1.4 * centerScale, 0xffffff, state.xAlpha * 0.36);
-      gfx.strokePath();
     }
   }
+
 
   // ===== 3D 타일 X-Z 기둥 =====
   function drawPillar(gfx, cx, cy, halfXZ, alpha, phase, phaseT) {

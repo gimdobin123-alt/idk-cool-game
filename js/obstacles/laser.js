@@ -39,7 +39,8 @@
     burstBodyColor: 0xff2a2a,
     burstEndColor: 0xd50000,
     burstCoreColor: 0xffffff,
-    burstCoreCoolColor: 0xff8a80
+    burstCoreCoolColor: 0xff8a80,
+    shadowColor: 0x0f172a
   };
 
   let lastSpawnAngle = null;
@@ -129,6 +130,22 @@
     gfx.lineTo(pA.x - nx * hwA, pA.y - ny * hwA);
     gfx.closePath();
     gfx.fillPath();
+  }
+
+  // 바닥 그림자 선만 유지 (수직 기준선·위아래 점 제거)
+  function drawFloorShadow(gfx, seg, state) {
+    gfx.clear();
+    if (state.alpha <= 0.005) return;
+
+    const sA = gridToScreen(seg.ax, seg.ay);
+    const sB = gridToScreen(seg.bx, seg.by);
+    const sdx = sB.x - sA.x;
+    const sdy = sB.y - sA.y;
+    const len = Math.hypot(sdx, sdy) || 1;
+    const nx = -sdy / len;
+    const ny = sdx / len;
+
+    drawRibbon(gfx, sA, sB, nx, ny, state.shadowHalf, LASER_CFG.shadowColor, state.shadowAlpha * state.alpha);
   }
 
   function drawLaser(gfx, seg, beamZ, state) {
@@ -224,6 +241,7 @@
       const dy = Math.sin(angle);
       const seg = clipLineToBox(cx, cy, dx, dy);
 
+      const shadowGfx = scene.add.graphics().setDepth(85);
       const beamGfx = scene.add.graphics().setDepth(100 + cy * 10 + 2);
 
       const tickSec = typeof ATTACK_TICK_SEC === 'number' ? ATTACK_TICK_SEC : 0.5;
@@ -243,6 +261,7 @@
         phase: 'prep', // 'prep' -> 'snap' -> 'shrink'
         hasHit: false,
         done: false,
+        shadowGfx,
         beamGfx,
 
         triggerFire() {
@@ -312,6 +331,11 @@
             const prepT = clamp01(this.prepElapsed / expectedPrepSec);
             const lateBoost = prepT > 0.78 ? (prepT - 0.78) / 0.22 : 0;
 
+            drawFloorShadow(this.shadowGfx, this.seg, {
+              alpha: fadeIn,
+              shadowHalf: 1.8,
+              shadowAlpha: 0.16
+            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'prep',
               alpha: fadeIn,
@@ -336,6 +360,11 @@
               this.tryHitPlayer(sc);
             }
 
+            drawFloorShadow(this.shadowGfx, this.seg, {
+              alpha: 1,
+              shadowHalf: lerpNum(1.8, 12, e),
+              shadowAlpha: lerpNum(0.16, 0.22, e)
+            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'burst',
               alpha: 1,
@@ -358,6 +387,11 @@
               this.tryHitPlayer(sc);
             }
 
+            drawFloorShadow(this.shadowGfx, this.seg, {
+              alpha: alphaFade,
+              shadowHalf: 12 * widthK,
+              shadowAlpha: 0.22
+            });
             drawLaser(this.beamGfx, this.seg, this.beamZ, {
               phase: 'burst',
               alpha: alphaFade,
@@ -372,11 +406,13 @@
             });
           } else {
             this.done = true;
+            this.shadowGfx.clear();
             this.beamGfx.clear();
           }
         },
 
         destroy() {
+          if (this.shadowGfx) this.shadowGfx.destroy();
           if (this.beamGfx) this.beamGfx.destroy();
         }
       };
